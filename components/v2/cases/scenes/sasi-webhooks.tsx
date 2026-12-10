@@ -1,289 +1,487 @@
 import { clamp, easeInOut, easeOut, lerp, ramp } from '../motion'
-import { Callout } from '../iso/callout'
+import { Callout, HandNote, MonoLabel } from '../iso/callout'
 import { INK, TONES, shade } from '../iso/palette'
 import { Vec2, Vec3, plateOrigin } from '../iso/projection'
 import IsoScene, { useIso } from '../iso/scene'
 import { IsoBox, IsoQuad, IsoSlab, Plate, Shadow } from '../iso/shapes'
 import { Marble, MarbleOnTrack, Route, Track } from '../iso/track'
-import { defineTimeline } from '../timeline'
+import { Frame, defineTimeline } from '../timeline'
 import { SceneProps } from '../scene-props'
 import { useSceneLoop } from '../use-scene-loop'
 
 const TIMELINE = defineTimeline([
-  { id: 'calm', caption: 'A steady trickle of events. One worker is enough.', ms: 2500 },
-  { id: 'surge', caption: 'Load rises and a backlog builds in the queue.', ms: 2800 },
-  { id: 'scale', caption: 'Workers spawn to drain it.', ms: 2400 },
-  { id: 'fan', caption: 'Deliveries fan out to every endpoint.', ms: 2800 },
-  { id: 'ebb', caption: 'Load falls. Idle workers despawn.', ms: 3000 },
-  { id: 'rest', caption: 'Back to one worker on duty.', ms: 2500 },
+  { id: 'before', caption: 'About 1,400 tenants share one webhook endpoint.', ms: 2400 },
+  { id: 'spike', caption: 'One tenant spikes and takes all the write capacity. The rest stall.', ms: 3000 },
+  { id: 'build', caption: 'A webhook orchestrator builds every tenant its own lane.', ms: 3200 },
+  { id: 'flow', caption: 'API Gateway, Lambda, SQS. A failed message waits in the DLQ.', ms: 1800 },
+  { id: 'spike2', caption: 'The same spike now fills only its own queue.', ms: 3200 },
+  { id: 'drain', caption: 'The queue drains. Every message is processed.', ms: 2600 },
+  { id: 'reset', caption: 'Rewind.', ms: 1200 },
 ] as const)
+type Step = (typeof TIMELINE.steps)[number]['id']
+const sec = (id: Step, edge: 'start' | 'end') => (TIMELINE.steps.find((s) => s.id === id)?.[edge] ?? 0) / 1000
+
+const SIZE: Vec2 = [640, 420]
+const UNIT = 22
+const PLATE_SIZE = { w: 13.4, d: 9.6 }
+const ORIGIN = plateOrigin(SIZE[0], PLATE_SIZE, UNIT, 122)
+
+/* Five tenants stand in for the ~1,400. Messages roll along x; lanes sit side by side along y. */
+const LANES = [2.2, 3.8, 5.4, 7.0, 8.6]
+const SPIKER = 3
+const FAILER = 0
+const MID = 2
+const TOWER = { x: 0.4, w: 1.1, d: 1.0 }
+const TOWER_H = [1.5, 1.2, 1.7, 1.35, 1.25]
+const OUT_X = TOWER.x + TOWER.w
+const RAIL_X = 3.4
+const STOP_X = RAIL_X - 0.3
+const ENDPOINT = { x: 5.0, y: LANES[MID] - 0.8, w: 1.8, d: 1.6, h: 1.5 }
+const ORCH = { x: 1.6, y: 0.05, w: 1.8, d: 0.95, h: 1.4 }
+const GATE = { x: 4.15, w: 0.4, h: 0.95 }
+const LAMBDA = { x: 5.8, w: 1.0, d: 0.7, h: 0.85 }
+const QUEUE = { x: 7.25, w: 3.95, d: 0.72, h: 0.12 }
+const Q_TAIL = QUEUE.x + 0.25
+const Q_HEAD = QUEUE.x + QUEUE.w - 0.25
+const CONSUMER = { x: 11.95, w: 0.8, d: 0.8, h: 0.8 }
+const DLQ = { x: 10.3, w: 0.6, dy: -1.02, d: 0.5, h: 0.38 }
+const MARBLE_Z = 0.3
+const SPACING = 0.45
 
 /*
- * The motion comes from a small deterministic simulation, run once at module
- * load: events arrive at a rate that rises and falls over one loop, wait in the
- * queue, and an autoscaler spawns or retires workers from the backlog. It runs
- * for three loops and the scene shows the middle one, so the system is already
- * in its periodic state and loop end meets loop start.
+ * A deterministic simulation, run once at module load. Tenants emit messages on
+ * a fixed schedule; the spiking tenant adds a burst twice. Before the change one
+ * endpoint takes a message every SHARED_SERVE_S, first come first served, so a
+ * burst backs up every tenant. After it, each lane has its own queue and consumer.
+ * Nothing is emitted across the loop seam, so the loop starts and ends empty.
  */
-const LOOP_S = TIMELINE.total / 1000
-const DT = 0.05
-const SLOTS = 6
-const ENDPOINTS = 5
-const INBOUND_S = 0.7
-const HOP_S = 0.35
-const SERVICE_S = 0.55
-const FLY_S = 0.8
+const LOOP = TIMELINE.total / 1000
+const DT = 0.02
+const SPEED = 4
+const QUEUE_SPEED = 6
+const BASE_PERIOD = 1.2
+const SPIKE_RATE = 7
+const SHARED_SERVE_S = 0.17
+const SHARED_HOP_SPEED = 7
+const LANE_SERVE_S = 0.22
+const LANE_HOP_S = 0.3
 const FLASH_S = 0.45
-const SPAWN_S = 0.6
+const DLQ_FLY_S = 0.7
 
-function rate(t: number) {
-  const calm = 0.8
-  const peak = 5.2
-  if (t < 2.5) return calm
-  if (t < 5.3) return lerp(calm, peak, easeInOut(ramp(t, 2.5, 5.3)))
-  if (t < 9.5) return peak
-  if (t < 12.5) return lerp(peak, calm, easeInOut(ramp(t, 9.5, 12.5)))
-  return calm
-}
-
-interface SimEvent {
+type Mode = 'shared' | 'lane'
+interface Msg {
   id: number
+  tenant: number
+  mode: Mode
+  spike: boolean
+  fail: boolean
   emit: number
-  enq: number
-  pick: number
-  slot: number
-  done: number
-  endpoint: number
+  /** When it would reach the stop (shared) or the queue tail (lane), rolling freely. */
+  reach: number
+  /** When the endpoint or the lane's consumer takes it. */
+  take: number
 }
 
-interface Sim {
-  events: SimEvent[]
-  /** presence[tick][slot] in 0..1: how far a worker has risen out of the plate. */
-  presence: number[][]
-  busy: boolean[][]
+const hash = (n: number) => {
+  const s = Math.sin(n * 12.9898) * 43758.5453
+  return s - Math.floor(s)
 }
 
-function simulate(): Sim {
-  type Phase = 'off' | 'up' | 'on' | 'down'
-  const workers = Array.from({ length: SLOTS }, (_, i) => ({ phase: (i === 0 ? 'on' : 'off') as Phase, since: -10, busyUntil: 0 }))
-  const events: SimEvent[] = []
-  const queue: SimEvent[] = []
-  const presence: number[][] = []
-  const busy: boolean[][] = []
-  let acc = 0
-  let threshold = 1
-  let lastScale = -10
-  let nextEnq = 0
-  const ticks = Math.round((LOOP_S * 3) / DT)
-  for (let k = 0; k <= ticks; k++) {
-    const t = k * DT
-    acc += rate(t % LOOP_S) * DT
-    while (acc >= threshold) {
-      acc -= threshold
-      const id = events.length
-      threshold = 0.6 + 0.8 * fract(Math.sin(id * 12.9898) * 43758.5453)
-      events.push({ id, emit: t, enq: t + INBOUND_S, pick: Infinity, slot: 0, done: Infinity, endpoint: (id * 3) % ENDPOINTS })
-    }
-    while (nextEnq < events.length && events[nextEnq].enq <= t) queue.push(events[nextEnq++])
-
-    workers.forEach((w) => {
-      if (w.phase === 'up' && t - w.since >= SPAWN_S) w.phase = 'on'
-      if (w.phase === 'down' && t - w.since >= SPAWN_S) w.phase = 'off'
+function schedule(): Omit<Msg, 'id' | 'take'>[] {
+  const out: Omit<Msg, 'id' | 'take'>[] = []
+  const travel = (mode: Mode) => ((mode === 'shared' ? STOP_X : Q_TAIL) - OUT_X) / SPEED
+  const base = (mode: Mode, from: number, to: number) =>
+    LANES.forEach((_, tenant) => {
+      let n = 0
+      for (let t = from + hash(tenant + 1) * BASE_PERIOD; t < to; t += BASE_PERIOD * (0.75 + 0.5 * hash(tenant * 31 + n++)))
+        out.push({ tenant, mode, spike: false, fail: false, emit: t, reach: t + travel(mode) })
     })
-    workers.forEach((w, slot) => {
-      if (w.phase !== 'on' || w.busyUntil > t || queue.length === 0) return
-      const ev = queue.shift()!
-      ev.pick = t
-      ev.slot = slot
-      ev.done = t + HOP_S + SERVICE_S
-      w.busyUntil = ev.done
-    })
-
-    const active = workers.filter((w) => w.phase === 'up' || w.phase === 'on').length
-    if (queue.length > active * 1.5 && active < SLOTS && t - lastScale > 0.35) {
-      const w = workers.find((x) => x.phase === 'off')
-      if (w) {
-        w.phase = 'up'
-        w.since = t
-        lastScale = t
-      }
-    } else if (queue.length === 0 && active > 1 && t - lastScale > 0.6) {
-      const idle = [...workers].reverse().find((w) => w.phase === 'on' && t - w.busyUntil > 1.2)
-      if (idle) {
-        idle.phase = 'down'
-        idle.since = t
-        lastScale = t
-      }
-    }
-
-    presence.push(
-      workers.map((w) =>
-        w.phase === 'on' ? 1 : w.phase === 'up' ? clamp((t - w.since) / SPAWN_S) : w.phase === 'down' ? 1 - clamp((t - w.since) / SPAWN_S) : 0,
-      ),
-    )
-    busy.push(workers.map((w) => w.busyUntil > t))
+  const burst = (mode: Mode, from: number, to: number) => {
+    for (let t = from; t < to; t += 1 / SPIKE_RATE) out.push({ tenant: SPIKER, mode, spike: true, fail: false, emit: t, reach: t + travel(mode) })
   }
-  return { events, presence, busy }
+  base('shared', 0.1, sec('spike', 'end') - 0.4)
+  burst('shared', sec('spike', 'start') + 0.2, sec('spike', 'end') - 0.4)
+  base('lane', sec('build', 'end') - 1.0, sec('drain', 'start') - 0.4)
+  burst('lane', sec('spike2', 'start'), sec('spike2', 'end') - 1.4)
+  const failAt = sec('flow', 'start') - 1.1
+  out.push({ tenant: FAILER, mode: 'lane', spike: false, fail: true, emit: failAt, reach: failAt + travel('lane') })
+  return out.sort((a, b) => a.emit - b.emit)
 }
 
-function fract(n: number) {
-  return n - Math.floor(n)
+function simulate() {
+  const msgs: Msg[] = schedule().map((m, id) => ({ ...m, id, take: Infinity }))
+  const sharedHop = (m: Msg) => (Math.abs(LANES[m.tenant] - LANES[MID]) + ENDPOINT.x - STOP_X + 0.3) / SHARED_HOP_SPEED
+  let endpointFree = 0
+  const laneFree = LANES.map(() => 0)
+  const load: number[] = []
+  let smooth = 0
+  for (let k = 0; k * DT <= LOOP; k++) {
+    const t = k * DT
+    const waiting = msgs.filter((m) => m.mode === 'shared' && m.reach <= t && m.take > t)
+    if (t >= endpointFree && waiting.length > 0) {
+      waiting[0].take = t
+      endpointFree = t + SHARED_SERVE_S
+    }
+    laneFree.forEach((free, lane) => {
+      if (t < free) return
+      const next = msgs.find((m) => m.mode === 'lane' && m.tenant === lane && m.reach <= t && m.take === Infinity)
+      if (!next) return
+      next.take = t
+      laneFree[lane] = t + LANE_SERVE_S
+    })
+    smooth += (clamp(waiting.length / 9) - smooth) * (DT / 0.35)
+    load.push(smooth)
+  }
+  return { msgs, load, sharedHop }
 }
 
 const SIM = simulate()
 
-const SIZE: Vec2 = [640, 430]
-const UNIT = 24
-const PLATE_SIZE = { w: 15, d: 8.4 }
-// Shifted left of centre: the right side carries the workers and endpoints callouts.
-const CENTRED = plateOrigin(SIZE[0], PLATE_SIZE, UNIT, 118)
-const ORIGIN: Vec2 = [CENTRED[0] - 26, CENTRED[1]]
+function laneBuild(p: number, lane: number, piece: number) {
+  const start = 0.3 + lane * 0.07 + piece * 0.05
+  return easeOut(ramp(p, start, start + 0.18))
+}
 
-const PRODUCER = { x: 0.6, y: 3.4, w: 1.6, d: 1.6, h: 1.5 }
-const QUEUE = { x: 3.2, y: 3.7, w: 4.4, d: 1.0, h: 0.35 }
-const QUEUE_Y = QUEUE.y + QUEUE.d / 2
-const QUEUE_HEAD = QUEUE.x + QUEUE.w - 0.3
-const QUEUE_TAIL = QUEUE.x + 0.25
-const SPACING = 0.36
-const CAPACITY = Math.floor((QUEUE_HEAD - QUEUE_TAIL) / SPACING) + 1
-const ROLL_SPEED = 7
-const MARBLE_ON_QUEUE = QUEUE.h + 0.28
-const INBOUND: Route = [[PRODUCER.x + PRODUCER.w, QUEUE_Y], [QUEUE_TAIL, QUEUE_Y]]
-const RAIL_X = 8.2
-const WORKER = { x: 8.8, w: 1.0, d: 0.9, h: 1.25 }
-const SLOT_Y = [1.1, 2.3, 3.5, 4.7, 5.9, 7.1]
-const RAIL: Route = [[RAIL_X, SLOT_Y[0]], [RAIL_X, SLOT_Y[SLOTS - 1]]]
-const ENDPOINT = { x: 13.1, w: 0.9, d: 0.9, h: 0.8 }
-const ENDPOINT_Y = [1.2, 2.7, 4.2, 5.7, 7.2]
-
-const hopRoute = (slot: number): Route => [[QUEUE_HEAD, QUEUE_Y], [RAIL_X, QUEUE_Y], [RAIL_X, SLOT_Y[slot]], [WORKER.x + WORKER.w / 2, SLOT_Y[slot]]]
+/** Values every part of the scene reads, derived once per frame. */
+function derive(frame: Frame<Step>) {
+  const at = frame.at
+  const t = frame.elapsed / 1000
+  const build = at('build')
+  const reset = at('reset')
+  const sink = 1 - easeInOut(ramp(reset, 0, 0.5))
+  const endpoint = build > 0 ? (reset > 0 ? easeOut(ramp(reset, 0.35, 1)) : 1 - easeInOut(ramp(build, 0, 0.3))) : 1
+  const orch = easeOut(ramp(build, 0.08, 0.32)) * (1 - easeInOut(ramp(reset, 0.15, 0.6)))
+  const pieces = LANES.map((_, lane) => [0, 1, 2, 3, 4].map((piece) => laneBuild(build, lane, piece) * sink))
+  const lanesUp = easeInOut(ramp(build, 0.6, 1)) * sink
+  const tick = Math.min(Math.round(t / DT), SIM.load.length - 1)
+  const spiking = (from: number, to: number) => (t >= from && t < to ? 0.6 + 0.4 * Math.sin(t * 22) : 0)
+  return {
+    t,
+    step: frame.step.id,
+    endpoint,
+    orch,
+    pieces,
+    lanesUp,
+    build,
+    load: SIM.load[tick] * endpoint,
+    shared: t < sec('build', 'end'),
+    pulse: Math.max(
+      spiking(sec('spike', 'start') + 0.2, sec('spike', 'end') - 0.4),
+      spiking(sec('spike2', 'start'), sec('spike2', 'end') - 1.4),
+    ),
+  }
+}
+type State = ReturnType<typeof derive>
 
 export default function SasiWebhooksScene({ study }: SceneProps) {
-  const { ref, frame } = useSceneLoop(TIMELINE, 'fan')
-  // Show the middle simulated loop, so the system is already in its periodic state.
-  const t = LOOP_S + frame.elapsed / 1000
-  const tick = Math.min(Math.round(t / DT), SIM.presence.length - 1)
-  const presence = SIM.presence[tick]
-  const busy = SIM.busy[tick]
-  const live = SIM.events.filter((e) => e.emit <= t && e.done + FLY_S + FLASH_S >= t)
-  const waiting = live.filter((e) => e.enq <= t && e.pick > t)
-  const flashes = ENDPOINT_Y.map((_, i) =>
-    Math.max(0, ...live.filter((e) => e.endpoint === i && t >= e.done + FLY_S).map((e) => 1 - (t - e.done - FLY_S) / FLASH_S)),
-  )
-
+  const { ref, frame } = useSceneLoop(TIMELINE, 'spike2')
+  const s = derive(frame)
   return (
     <IsoScene study={study} frame={frame} loopRef={ref} size={SIZE} unit={UNIT} origin={ORIGIN}>
-      <Plate {...PLATE_SIZE} caption="WEBHOOK FAN-OUT" />
-      <Shadow {...PRODUCER} />
-      <Shadow {...QUEUE} />
-      {SLOT_Y.map((y, i) => (
-        <Shadow key={i} x={WORKER.x} y={y - WORKER.d / 2} w={WORKER.w} d={WORKER.d} h={WORKER.h * easeOut(presence[i])} />
+      <Plate {...PLATE_SIZE} caption="WEBHOOK LANES" />
+      {LANES.map((y, i) => (
+        <Shadow key={y} x={TOWER.x} y={y - TOWER.d / 2} w={TOWER.w} d={TOWER.d} h={TOWER_H[i]} />
       ))}
-      {ENDPOINT_Y.map((y) => (
-        <Shadow key={y} x={ENDPOINT.x} y={y - ENDPOINT.d / 2} w={ENDPOINT.w} d={ENDPOINT.d} h={ENDPOINT.h} />
-      ))}
-
-      <Track route={INBOUND} />
-      <Track route={RAIL} />
-      {SLOT_Y.map((y, i) => (
-        <Track key={y} route={[[RAIL_X, y], [WORKER.x, y]]} opacity={0.35 + 0.65 * presence[i]} />
+      <Shadow {...ENDPOINT} h={ENDPOINT.h * s.endpoint} />
+      <Shadow {...ORCH} h={ORCH.h * s.orch} />
+      {LANES.map((y, i) => (
+        <g key={y}>
+          <Shadow x={LAMBDA.x} y={y - LAMBDA.d / 2} w={LAMBDA.w} d={LAMBDA.d} h={LAMBDA.h * s.pieces[i][1]} opacity={0.35} />
+          <Shadow x={CONSUMER.x} y={y - CONSUMER.d / 2} w={CONSUMER.w} d={CONSUMER.d} h={CONSUMER.h * s.pieces[i][3]} opacity={0.35} />
+        </g>
       ))}
 
-      <IsoBox {...PRODUCER} color={TONES.sky} />
-      <ProducerPorts />
-      <IsoSlab {...QUEUE} color={TONES.slate} grooves={1} />
-      <IsoQuad face="top" x={QUEUE.x + 0.1} y={QUEUE.y + 0.25} z={QUEUE.h} w={QUEUE.w - 0.2} d={QUEUE.d - 0.5} fill="#1a2d4f" stroke={INK} strokeWidth={0.6} />
-
-      {live
-        .filter((e) => t < e.enq)
-        .map((e) => (
-          <MarbleOnTrack key={e.id} route={INBOUND} p={easeInOut((t - e.emit) / INBOUND_S)} tone="sky" trail={0.08} />
-        ))}
-      {waiting.map((e) => (
-        <QueuedMarble key={e.id} e={e} t={t} live={live} />
+      {LANES.map((y, i) => (
+        <g key={y}>
+          <Track route={[[OUT_X, y], [RAIL_X, y]]} />
+          <Track route={[[RAIL_X, y], [CONSUMER.x + 0.2, y]]} opacity={s.pieces[i][0]} />
+        </g>
       ))}
-      {live
-        .filter((e) => t >= e.pick && t < e.pick + HOP_S)
-        .map((e) => (
-          <MarbleOnTrack key={e.id} route={hopRoute(e.slot)} p={easeInOut((t - e.pick) / HOP_S)} tone="sky" trail={0.03} />
-        ))}
+      <Track route={[[RAIL_X, LANES[0]], [RAIL_X, LANES[LANES.length - 1]]]} opacity={s.endpoint} />
+      <Track route={[[RAIL_X, LANES[MID]], [ENDPOINT.x + 0.3, LANES[MID]]]} opacity={s.endpoint} />
 
-      {SLOT_Y.map((y, i) => (
-        <Worker key={y} y={y} presence={presence[i]} busy={busy[i]} />
+      <Orchestrator s={s} />
+      {LANES.map((_, lane) => (
+        <g key={lane}>
+          <Lane lane={lane} s={s} />
+          {lane === MID && <SharedEndpoint s={s} />}
+        </g>
       ))}
-      {ENDPOINT_Y.map((y, i) => (
-        <Endpoint key={y} y={y} flash={flashes[i]} />
-      ))}
-      {live
-        .filter((e) => t >= e.done && t < e.done + FLY_S)
-        .map((e) => (
-          <Marble key={e.id} at={deliveryAt(e, (t - e.done) / FLY_S)} trail={[0.06, 0.12, 0.18].map((d) => deliveryAt(e, (t - e.done) / FLY_S - d))} tone="teal" />
-        ))}
+      <ProvisionBeams s={s} />
 
-      <Callout anchor={[PRODUCER.x + 0.8, PRODUCER.y, PRODUCER.h]} dx={-20} dy={-54} title="events" sub="from the platform" ink="ice" />
-      <Callout anchor={[QUEUE.x + 1.4, QUEUE.y, QUEUE.h]} dx={24} dy={-70} title="queue" sub="backlog builds here" ink="ice" />
-      <Callout anchor={[WORKER.x + 0.5, SLOT_Y[0] - 0.45, WORKER.h]} dx={34} dy={-40} title="workers" sub="spawn with load" />
-      <Callout anchor={[ENDPOINT.x + ENDPOINT.w / 2, ENDPOINT_Y[0], ENDPOINT.h]} dx={22} dy={-44} title="endpoints" sub="receivers" ink="ice" />
+      <Readout s={s} />
+      <Callout anchor={[TOWER.x + 0.2, LANES[2] + 0.5, TOWER_H[2]]} dx={-26} dy={-24} title="~1,400 tenants" sub="one tower each" ink="ice" />
+      <Callout anchor={[ENDPOINT.x + 1.2, LANES[MID] - 0.4, ENDPOINT.h]} dx={40} dy={-64} title="shared endpoint" sub="one for everyone" ink="ice" opacity={ramp(s.endpoint, 0.6, 1)} />
+      <Callout anchor={[ORCH.x + 0.3, ORCH.y + 0.25, ORCH.h]} dx={-24} dy={-26} title="webhook orchestrator" sub="one lane per tenant" opacity={ramp(s.orch, 0.6, 1)} />
+      <Callout anchor={[GATE.x + 0.2, LANES[0] - 0.6, GATE.h + 0.2]} dx={20} dy={-80} title="API Gateway" ink="ice" opacity={ramp(s.pieces[0][0], 0.7, 1)} />
+      <Callout anchor={[LAMBDA.x + 0.5, LANES[0] - LAMBDA.d / 2, LAMBDA.h]} dx={40} dy={-70} title="Lambda" ink="ice" opacity={ramp(s.pieces[0][1], 0.7, 1)} />
+      <Callout anchor={[QUEUE.x + 2.2, LANES[0] - 0.2, QUEUE.h]} dx={30} dy={-86} title="SQS" sub="a queue per tenant" ink="ice" opacity={ramp(s.pieces[0][2], 0.7, 1)} />
+      <Callout anchor={[DLQ.x + DLQ.w / 2, LANES[0] + DLQ.dy + DLQ.d / 2, DLQ.h]} dx={22} dy={-34} title="DLQ" sub="failed messages" ink="ice" opacity={ramp(s.pieces[0][4], 0.7, 1)} />
+      <HandNote x={604} y={330} size={28} anchor="end" opacity={s.lanesUp}>
+        × ~1,400
+      </HandNote>
     </IsoScene>
   )
 }
 
-/** A waiting event rolls down the queue to its place; places close up smoothly as the head leaves. */
-function QueuedMarble({ e, t, live }: { e: SimEvent; t: number; live: SimEvent[] }) {
-  let rank = 0
-  for (const f of live) {
-    if (f.enq >= e.enq || f.id === e.id) continue
-    if (f.pick > t) rank += 1
-    else if (t - f.pick < 0.3) rank += 1 - easeOut((t - f.pick) / 0.3)
-  }
-  if (rank >= CAPACITY) return null
-  const target = QUEUE_HEAD - rank * SPACING
-  const x = Math.min(target, QUEUE_TAIL + (t - e.enq) * ROLL_SPEED)
-  return <Marble at={[x, QUEUE_Y, MARBLE_ON_QUEUE]} tone="sky" r={6.5} />
+function mix(a: string, b: string, p: number) {
+  const pa = parseInt(a.slice(1), 16)
+  const pb = parseInt(b.slice(1), 16)
+  const ch = (n: number, shift: number) => Math.round(lerp((pa >> shift) & 255, (pb >> shift) & 255, clamp(p)))
+  return '#' + ((1 << 24) | (ch(0, 16) << 16) | (ch(0, 8) << 8) | ch(0, 0)).toString(16).slice(1)
 }
 
-function deliveryAt(e: SimEvent, p: number): Vec3 {
-  const q = clamp(p)
-  const x = lerp(WORKER.x + WORKER.w / 2, ENDPOINT.x + ENDPOINT.w / 2, q)
-  const y = lerp(SLOT_Y[e.slot], ENDPOINT_Y[e.endpoint], q)
-  const z = lerp(WORKER.h + 0.3, ENDPOINT.h + 0.3, q) + 2.0 * Math.sin(Math.PI * q)
-  return [x, y, z]
-}
+/** One tenant's row: its tower, its stalled messages, and (after the change) its own lane. */
+function Lane({ lane, s }: { lane: number; s: State }) {
+  const y = LANES[lane]
+  const [gate, lambda, queue, consumer, dlq] = s.pieces[lane]
+  const mine = SIM.msgs.filter((m) => m.tenant === lane && m.emit <= s.t)
+  const lanes = mine.filter((m) => m.mode === 'lane')
+  const ahead = (m: Msg, key: 'emit' | 'reach') =>
+    mine.reduce((rank, f) => {
+      if (f.mode !== m.mode || f[key] >= m[key] || f.id === m.id) return rank
+      if (f.take > s.t) return rank + 1
+      return s.t - f.take < 0.25 ? rank + 1 - easeOut((s.t - f.take) / 0.25) : rank
+    }, 0)
+  const tone = (m: Msg) => (m.spike ? 'coral' : 'sky')
+  const lastFlash = Math.max(0, ...lanes.filter((m) => !m.fail).map((m) => {
+    const k = (s.t - m.take - LANE_HOP_S) / FLASH_S
+    return k >= 0 && k < 1 ? 1 - k : 0
+  }))
+  const failed = lanes.find((m) => m.fail && s.t >= m.take + LANE_HOP_S)
 
-function Worker({ y, presence, busy }: { y: number; presence: number; busy: boolean }) {
-  const iso = useIso()
-  if (presence <= 0.01) {
-    return <IsoQuad face="top" x={WORKER.x} y={y - WORKER.d / 2} z={0} w={WORKER.w} d={WORKER.d} fill="none" stroke="#3d5a85" strokeWidth={1} strokeDasharray="3 3" />
-  }
-  const h = WORKER.h * easeOut(presence)
-  const [cx, cy] = iso.at(WORKER.x + WORKER.w / 2, y, h)
   return (
     <g>
-      {busy && <ellipse cx={cx} cy={cy} rx={16} ry={9} fill={TONES.amber} opacity={0.5} filter={iso.ref('glow')} />}
-      <IsoBox x={WORKER.x} y={y - WORKER.d / 2} w={WORKER.w} d={WORKER.d} h={h} color={busy ? shade(TONES.amber, 0.25) : TONES.amber} opacity={0.4 + 0.6 * presence} />
+      <Tower lane={lane} pulse={lane === SPIKER ? s.pulse : 0} />
+      {dlq > 0.01 && <DlqBin y={y} grow={dlq} />}
+      {failed && s.t >= failed.take + LANE_HOP_S + DLQ_FLY_S && dlq > 0.01 && (
+        <Marble at={[DLQ.x + DLQ.w / 2, y + DLQ.dy + DLQ.d / 2, DLQ.h + 0.12]} tone="coral" r={5.5} opacity={dlq} shadow={false} />
+      )}
+      {queue > 0.01 && <QueueSlab y={y} grow={queue} />}
+      {gate > 0.01 && <IsoBox x={GATE.x} y={y - 0.6} w={GATE.w} d={0.2} h={GATE.h * gate} color={TONES.lavender} opacity={gate} />}
+
+      {s.shared &&
+        mine
+          .filter((m) => m.mode === 'shared' && m.take > s.t)
+          .map((m) => {
+            const x = Math.min(OUT_X + (s.t - m.emit) * SPEED, STOP_X - ahead(m, 'emit') * SPACING)
+            if (x < OUT_X + 0.05) return null
+            return <Marble key={m.id} at={[x, y, MARBLE_Z]} tone={tone(m)} r={6} opacity={s.endpoint} />
+          })}
+      {lanes
+        .filter((m) => s.t < m.reach)
+        .map((m) => (
+          <Marble key={m.id} at={[OUT_X + (s.t - m.emit) * SPEED, y, MARBLE_Z]} tone={tone(m)} r={6} />
+        ))}
+
+      {gate > 0.01 && <GateFront y={y} grow={gate} />}
+      {lambda > 0.01 && <LambdaBox y={y} grow={lambda} />}
+
+      {lanes
+        .filter((m) => s.t >= m.reach && s.t < m.take)
+        .map((m) => {
+          const rank = ahead(m, 'reach')
+          const x = Math.min(Q_TAIL + (s.t - m.reach) * QUEUE_SPEED, Q_HEAD - rank * SPACING)
+          return <Marble key={m.id} at={[x, y, QUEUE.h + MARBLE_Z]} tone={tone(m)} r={6} />
+        })}
+      {lanes
+        .filter((m) => s.t >= m.take && s.t < m.take + LANE_HOP_S)
+        .map((m) => (
+          <MarbleOnTrack key={m.id} route={[[Q_HEAD, y], [CONSUMER.x + 0.4, y]]} p={easeInOut((s.t - m.take) / LANE_HOP_S)} tone={tone(m)} z={QUEUE.h + MARBLE_Z} trail={0.08} />
+        ))}
+      {consumer > 0.01 && <Consumer y={y} grow={consumer} flash={lastFlash} />}
+      {failed && s.t < failed.take + LANE_HOP_S + DLQ_FLY_S && <Marble at={dlqArc(y, (s.t - failed.take - LANE_HOP_S) / DLQ_FLY_S)} tone="coral" r={6} />}
     </g>
   )
 }
 
-function Endpoint({ y, flash }: { y: number; flash: number }) {
-  const iso = useIso()
-  const [cx, cy] = iso.at(ENDPOINT.x + ENDPOINT.w / 2, y, ENDPOINT.h)
-  return (
-    <g>
-      <IsoBox x={ENDPOINT.x} y={y - ENDPOINT.d / 2} w={ENDPOINT.w} d={ENDPOINT.d} h={ENDPOINT.h} color={flash > 0 ? shade(TONES.lavender, 0.5 * flash) : TONES.lavender} />
-      {flash > 0 && <ellipse cx={cx} cy={cy} rx={10 + 14 * (1 - flash)} ry={(10 + 14 * (1 - flash)) * 0.55} fill="none" stroke={TONES.teal} strokeWidth={1.5} opacity={flash} />}
-    </g>
-  )
+function dlqArc(y: number, p: number): Vec3 {
+  const q = easeInOut(clamp(p))
+  const from: Vec3 = [CONSUMER.x + 0.2, y, CONSUMER.h + 0.2]
+  const to: Vec3 = [DLQ.x + DLQ.w / 2, y + DLQ.dy + DLQ.d / 2, DLQ.h + 0.12]
+  return [lerp(from[0], to[0], q), lerp(from[1], to[1], q), lerp(from[2], to[2], q) + 1.1 * Math.sin(Math.PI * q)]
 }
 
-/** Two small vents on the producer's face, so it reads as a source rather than a crate. */
-function ProducerPorts() {
-  const face = PRODUCER.y + PRODUCER.d
+function Tower({ lane, pulse }: { lane: number; pulse: number }) {
+  const y = LANES[lane] - TOWER.d / 2
+  const h = TOWER_H[lane]
+  const face = y + TOWER.d
+  const rows = Math.floor((h - 0.2) / 0.28)
   return (
     <g>
-      {[0.45, 0.85].map((z) => (
-        <IsoQuad key={z} face="left" x={PRODUCER.x + 0.3} y={face} z={z} w={1.0} h={0.16} fill="#0b2545" />
+      <IsoBox x={TOWER.x} y={y} w={TOWER.w} d={TOWER.d} h={h} color={pulse > 0 ? mix(TONES.sky, TONES.coral, pulse) : TONES.sky} />
+      {Array.from({ length: rows }, (_, r) => (
+        <IsoQuad key={r} face="left" x={TOWER.x + 0.18} y={face} z={0.18 + r * 0.28} w={TOWER.w - 0.36} h={0.12} fill="#0b2545" opacity={0.75} />
       ))}
     </g>
   )
 }
+
+function SharedEndpoint({ s }: { s: State }) {
+  const iso = useIso()
+  if (s.endpoint <= 0.01) return null
+  const h = ENDPOINT.h * s.endpoint
+  const face = ENDPOINT.y + ENDPOINT.d
+  const color = mix(TONES.lavender, TONES.coral, ramp(s.load, 0.15, 0.7))
+  const [cx, cy] = iso.at(ENDPOINT.x + ENDPOINT.w / 2, ENDPOINT.y + ENDPOINT.d / 2, h)
+  const gaugeH = (h - 0.4) * s.load
+  return (
+    <g opacity={clamp(s.endpoint * 2)}>
+      {s.shared &&
+        SIM.msgs
+          .filter((m) => m.mode === 'shared' && s.t >= m.take && s.t < m.take + SIM.sharedHop(m))
+          .map((m) => (
+            <MarbleOnTrack key={m.id} route={sharedHop(m.tenant)} p={easeInOut((s.t - m.take) / SIM.sharedHop(m))} tone={m.spike ? 'coral' : 'sky'} z={MARBLE_Z} trail={0.04} />
+          ))}
+      {s.load > 0.5 && <ellipse cx={cx} cy={cy} rx={34} ry={18} fill={TONES.coral} opacity={0.45 * ramp(s.load, 0.5, 0.9)} filter={iso.ref('glow')} />}
+      <IsoSlab {...ENDPOINT} h={h} color={color} grooves={2} />
+      {h > 0.5 && (
+        <>
+          <IsoQuad face="left" x={ENDPOINT.x + 0.3} y={face} z={0.2} w={0.4} h={h - 0.4} fill="#0b2545" stroke={INK} strokeWidth={0.6} />
+          {gaugeH > 0.02 && <IsoQuad face="left" x={ENDPOINT.x + 0.3} y={face} z={0.2} w={0.4} h={gaugeH} fill={s.load > 0.5 ? TONES.coral : TONES.teal} />}
+        </>
+      )}
+    </g>
+  )
+}
+
+const sharedHop = (tenant: number): Route => [[STOP_X, LANES[tenant]], [RAIL_X, LANES[tenant]], [RAIL_X, LANES[MID]], [ENDPOINT.x + 0.3, LANES[MID]]]
+
+function Orchestrator({ s }: { s: State }) {
+  const iso = useIso()
+  if (s.orch <= 0.01) return null
+  const h = ORCH.h * s.orch
+  const busy = s.step === 'build' ? 1 - ramp(s.build, 0.85, 1) : 0
+  const [cx, cy] = iso.at(ORCH.x + ORCH.w / 2, ORCH.y + ORCH.d / 2, h)
+  const face = ORCH.y + ORCH.d
+  return (
+    <g opacity={clamp(s.orch * 2)}>
+      {busy > 0 && <ellipse cx={cx} cy={cy} rx={40} ry={20} fill={TONES.amber} opacity={0.45 * busy} filter={iso.ref('glow')} />}
+      <IsoBox {...ORCH} h={h} color={TONES.amber} />
+      {h > 0.8 &&
+        [0, 1, 2, 3].map((i) => (
+          <IsoQuad key={i} face="left" x={ORCH.x + 0.3 + i * 0.34} y={face} z={0.35} w={0.22} h={h - 0.7} fill={shade(TONES.amber, -0.55)} opacity={0.8} />
+        ))}
+    </g>
+  )
+}
+
+/** Dashed amber lines from the orchestrator to each lane while it provisions that lane. */
+function ProvisionBeams({ s }: { s: State }) {
+  const iso = useIso()
+  if (s.step !== 'build' || s.orch < 0.9) return null
+  const [ox, oy] = iso.at(ORCH.x + ORCH.w / 2, ORCH.y + ORCH.d, ORCH.h * 0.55)
+  return (
+    <g>
+      {LANES.map((y, lane) => {
+        const start = 0.3 + lane * 0.07
+        const k = ramp(s.build, start - 0.02, start + 0.3)
+        if (k <= 0 || k >= 1) return null
+        const [tx, ty] = iso.at(LAMBDA.x + LAMBDA.w / 2, y, LAMBDA.h + 0.2)
+        const reach = easeOut(ramp(k, 0, 0.4))
+        return (
+          <line
+            key={y}
+            x1={ox}
+            y1={oy}
+            x2={lerp(ox, tx, reach)}
+            y2={lerp(oy, ty, reach)}
+            stroke={TONES.amber}
+            strokeWidth={1.6}
+            strokeDasharray="4 3"
+            opacity={Math.sin(Math.PI * k)}
+          />
+        )
+      })}
+    </g>
+  )
+}
+
+function GateFront({ y, grow }: { y: number; grow: number }) {
+  return (
+    <g opacity={grow}>
+      <IsoBox x={GATE.x} y={y + 0.4} w={GATE.w} d={0.2} h={GATE.h * grow} color={TONES.lavender} />
+      <IsoBox x={GATE.x - 0.08} y={y - 0.62} z={GATE.h * grow} w={GATE.w + 0.16} d={1.24} h={0.2} color={TONES.lavender} />
+    </g>
+  )
+}
+
+/** The Lambda: a block with a λ drawn on its front face. */
+function LambdaBox({ y, grow }: { y: number; grow: number }) {
+  const iso = useIso()
+  const h = LAMBDA.h * grow
+  const face = y + LAMBDA.d / 2
+  const x0 = LAMBDA.x + 0.3
+  const z0 = 0.15
+  const z1 = h - 0.15
+  const p = (x: number, z: number) => iso.at(x, face, z).join(',')
+  return (
+    <g opacity={grow}>
+      <IsoBox x={LAMBDA.x} y={y - LAMBDA.d / 2} w={LAMBDA.w} d={LAMBDA.d} h={h} color={TONES.lavender} />
+      {grow > 0.6 && (
+        <path
+          d={`M${p(x0, z1)} L${p(x0 + 0.42, z0)} M${p(x0 + 0.2, (z0 + z1) / 2)} L${p(x0 - 0.02, z0)}`}
+          fill="none"
+          stroke={INK}
+          strokeWidth={2}
+          strokeLinecap="round"
+          opacity={ramp(grow, 0.6, 1)}
+        />
+      )}
+    </g>
+  )
+}
+
+function QueueSlab({ y, grow }: { y: number; grow: number }) {
+  const w = QUEUE.w * grow
+  return (
+    <g>
+      <IsoSlab x={QUEUE.x} y={y - QUEUE.d / 2} w={w} d={QUEUE.d} h={QUEUE.h} color={TONES.slate} grooves={0} />
+      <IsoQuad face="top" x={QUEUE.x + 0.08} y={y - QUEUE.d / 2 + 0.16} z={QUEUE.h} w={Math.max(w - 0.16, 0)} d={QUEUE.d - 0.32} fill="#1a2d4f" stroke={INK} strokeWidth={0.6} />
+    </g>
+  )
+}
+
+function DlqBin({ y, grow }: { y: number; grow: number }) {
+  const by = y + DLQ.dy
+  const h = DLQ.h * grow
+  return (
+    <g opacity={grow}>
+      <IsoBox x={DLQ.x} y={by} w={DLQ.w} d={DLQ.d} h={h} color={TONES.slate} />
+      <IsoQuad face="top" x={DLQ.x + 0.08} y={by + 0.08} z={h} w={DLQ.w - 0.16} d={DLQ.d - 0.16} fill="#0b1830" />
+    </g>
+  )
+}
+
+function Consumer({ y, grow, flash }: { y: number; grow: number; flash: number }) {
+  const iso = useIso()
+  const h = CONSUMER.h * grow
+  const [cx, cy] = iso.at(CONSUMER.x + CONSUMER.w / 2, y, h)
+  return (
+    <g opacity={grow}>
+      <IsoBox x={CONSUMER.x} y={y - CONSUMER.d / 2} w={CONSUMER.w} d={CONSUMER.d} h={h} color={flash > 0 ? mix(TONES.lavender, TONES.teal, flash) : TONES.lavender} />
+      {flash > 0 && <ellipse cx={cx} cy={cy} rx={9 + 12 * (1 - flash)} ry={(9 + 12 * (1 - flash)) * 0.55} fill="none" stroke={TONES.teal} strokeWidth={1.5} opacity={flash} />}
+    </g>
+  )
+}
+
+function Readout({ s }: { s: State }) {
+  const before = 1 - ramp(s.lanesUp, 0, 0.5)
+  const after = ramp(s.lanesUp, 0.5, 1)
+  return (
+    <g>
+      <MonoLabel x={28} y={30}>webhook pipelines</MonoLabel>
+      {before > 0 && (
+        <HandNote x={26} y={64} size={32} color={TONES.coral} opacity={before}>
+          1 shared endpoint
+        </HandNote>
+      )}
+      {after > 0 && (
+        <HandNote x={26} y={64} size={32} color={TONES.teal} opacity={after}>
+          1 lane per tenant
+        </HandNote>
+      )}
+    </g>
+  )
+}
+
