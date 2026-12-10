@@ -7,14 +7,20 @@ import { Projector, Vec2, makeProjector } from './projection'
 
 /** Text never renders below this many CSS pixels, however small the scene is drawn. */
 const MIN_TEXT_PX = 11
+/** Below this many CSS px per viewBox unit the scene is compact: callouts drop their sub-labels. */
+const COMPACT_PX_PER_UNIT = 0.75
 
 export interface Iso extends Projector {
   /** The case's FIG. number. */
   figure: number
-  /** `url(#…)` for a def in this scene: 'soft' and 'glow' blurs, or `marble-${tone}` gradients. */
+  /** A unique element id for a def the scene declares itself, such as a filter it animates. */
+  id: (name: string) => string
+  /** `url(#…)` for a def: the kit's 'soft' and 'glow' blurs, `marble-${tone}` gradients, or a name passed to `id`. */
   ref: (def: string) => string
-  /** Font size in viewBox units: `size`, raised so it is never under 11 CSS px on screen. */
-  text: (size: number) => number
+  /** Font size in viewBox units: `size`, raised so it is never under `minPx` (default 11) CSS px on screen. */
+  text: (size: number, minPx?: number) => number
+  /** True when the scene is drawn small (phones). Secondary text should hide. */
+  compact: boolean
 }
 
 const IsoContext = createContext<Iso | null>(null)
@@ -58,14 +64,16 @@ export default function IsoScene<Id extends string>({ study, frame, loopRef, siz
     () => ({
       ...makeProjector(unit, origin),
       figure: figureNumber(study),
+      id: (name) => `${uid}-${name}`,
       ref: (def) => `url(#${uid}-${def})`,
-      text: (fontSize) => Math.max(fontSize, MIN_TEXT_PX / pxPerUnit),
+      text: (fontSize, minPx = MIN_TEXT_PX) => Math.max(fontSize, minPx / pxPerUnit),
+      compact: pxPerUnit < COMPACT_PX_PER_UNIT,
     }),
     [unit, origin, study, uid, pxPerUnit],
   )
 
   return (
-    <div ref={loopRef} className="overflow-hidden rounded-lg border border-alt-border bg-alt-darker">
+    <div ref={loopRef} className="-mx-5 overflow-hidden border-y border-alt-border bg-alt-darker sm:mx-0 sm:rounded-lg sm:border">
       <svg
         ref={svgRef}
         role="img"

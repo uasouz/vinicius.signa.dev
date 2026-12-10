@@ -1,11 +1,13 @@
 import { SceneKey } from '../../../types/case'
 import { SceneComponent } from './scene-props'
+import NucashKotlinScene from './scenes/nucash-kotlin'
+import NucashSearchScene from './scenes/nucash-search'
 import PendingScene from './scenes/pending-scene'
 
 /** Every SceneKey needs an entry, so a new key without a scene fails to compile. */
 export const SCENES: Record<SceneKey, SceneComponent> = {
-  'nucash-search': PendingScene,
-  'nucash-kotlin': PendingScene,
+  'nucash-search': NucashSearchScene,
+  'nucash-kotlin': NucashKotlinScene,
   'nucash-microservices': PendingScene,
   'sasi-scheduling': PendingScene,
   'sasi-aws-org': PendingScene,

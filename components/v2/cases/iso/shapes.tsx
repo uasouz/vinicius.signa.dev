@@ -88,7 +88,7 @@ export function IsoCylinder({ x, y, z = 0, r, h, color, opacity = 1 }: CylinderP
   )
 }
 
-type QuadProps = Omit<SVGProps<SVGPolygonElement>, 'points'> &
+type QuadProps = Omit<SVGProps<SVGPolygonElement>, 'points' | 'd' | 'x' | 'y'> &
   (
     | { face: 'top'; x: number; y: number; z: number; w: number; d: number }
     | { face: 'left'; x: number; y: number; z: number; w: number; h: number }
@@ -174,7 +174,8 @@ export function Plate({ w, d, thickness = 0.7, caption }: PlateProps) {
 /** "FIG. n · CAPTION" in mono, printed along the plate's front-left (+y) edge. */
 export function FigCaption({ plate, caption }: { plate: { w: number; d: number; thickness: number }; caption: string }) {
   const iso = useIso()
-  const size = iso.text(9)
+  // The plate edge is too thin for 11px text on phones, so the caption keeps a 9px floor.
+  const size = iso.text(9, 9)
   const [px, py] = iso.at(0.45, plate.d, -plate.thickness / 2)
   const cos30 = Math.cos(Math.PI / 6)
   return (
