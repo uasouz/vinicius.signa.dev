@@ -30,6 +30,7 @@ const SHEET = { x: 1.0, y: 0.9, w: 1.7, d: 2.3, h: 0.07 }
 const PILE = 5
 const PILE_STEP = 0.11
 const PILE_TOP = PILE * PILE_STEP
+const SHEET_LINES = [0.45, 0.75, 1.05, 1.35]
 /** Sheets that leave the pile each loop; each splits into CHIPS_PER_SHEET chips. */
 const SHEETS = 2
 const CHIPS_PER_SHEET = 3
@@ -173,23 +174,24 @@ function sheetP(ingest: number, k: number) {
 }
 
 function Pile() {
-  const iso = useIso()
   const topZ = PILE_TOP
-  const lines = [0.45, 0.75, 1.05, 1.35, 1.65]
   return (
     <g>
       {Array.from({ length: PILE }, (_, i) => (
         <IsoBox key={i} x={SHEET.x + (i % 2) * 0.05} y={SHEET.y - (i % 3) * 0.04} z={i * PILE_STEP} w={SHEET.w} d={SHEET.d} h={SHEET.h} color={PAPER} />
       ))}
-      <SheetText x={SHEET.x} y={SHEET.y} z={topZ - PILE_STEP + SHEET.h} lines={lines} />
-      {/* A seal on the top sheet, so the pile reads as legal paper rather than a box. */}
-      {(() => {
-        const [cx, cy] = iso.at(SHEET.x + 1.3, SHEET.y + 1.9, topZ - PILE_STEP + SHEET.h)
-        const [rx, ry] = ellipseRadii(0.2, iso.unit)
-        return <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={TONES.coral} stroke={shade(TONES.coral, -0.6)} strokeWidth={0.8} />
-      })()}
+      <SheetText x={SHEET.x} y={SHEET.y} z={topZ - PILE_STEP + SHEET.h} lines={SHEET_LINES} />
+      <Seal x={SHEET.x} y={SHEET.y} z={topZ - PILE_STEP + SHEET.h} />
     </g>
   )
+}
+
+/** A seal on a sheet, so the paper reads as a legal document rather than a box. */
+function Seal({ x, y, z }: { x: number; y: number; z: number }) {
+  const iso = useIso()
+  const [cx, cy] = iso.at(x + 1.3, y + 1.9, z)
+  const [rx, ry] = ellipseRadii(0.2, iso.unit)
+  return <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={TONES.coral} stroke={shade(TONES.coral, -0.6)} strokeWidth={0.8} />
 }
 
 function SheetText({ x, y, z, lines, opacity = 1 }: { x: number; y: number; z: number; lines: number[]; opacity?: number }) {
@@ -215,7 +217,8 @@ function FlyingSheets({ s }: { s: State }) {
     sheets.push(
       <g key={k} opacity={fade}>
         <IsoBox x={x} y={SHEET.y} z={z} w={SHEET.w} d={SHEET.d} h={SHEET.h} color={PAPER} />
-        <SheetText x={x} y={SHEET.y} z={z + SHEET.h} lines={[0.45, 0.75, 1.05, 1.35]} />
+        <SheetText x={x} y={SHEET.y} z={z + SHEET.h} lines={SHEET_LINES} />
+        <Seal x={x} y={SHEET.y} z={z + SHEET.h} />
       </g>,
     )
   }
