@@ -3,6 +3,7 @@ import { SceneComponent } from './scene-props'
 import NucashKotlinScene from './scenes/nucash-kotlin'
 import NucashSearchScene from './scenes/nucash-search'
 import IarojusRagScene from './scenes/iarojus-rag'
+import MatricesEnvsScene from './scenes/matrices-envs'
 import PendingScene from './scenes/pending-scene'
 import SasiWebhooksScene from './scenes/sasi-webhooks'
 
@@ -18,6 +19,6 @@ export const SCENES: Record<SceneKey, SceneComponent> = {
   'idwall-platform': PendingScene,
   'idwall-eib': PendingScene,
   'iarojus-rag': IarojusRagScene,
-  'matrices-envs': PendingScene,
+  'matrices-envs': MatricesEnvsScene,
   'caronsale-voice': PendingScene,
 }
