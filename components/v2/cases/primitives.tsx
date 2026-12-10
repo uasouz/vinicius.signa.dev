@@ -22,12 +22,12 @@ export const TONE_CLASS: Record<Tone, string> = {
 }
 
 /**
- * Every scene uses a 440-unit-wide viewBox, which renders at about 0.75x on a
- * 390px phone. 15 units therefore stays at or above 11px on screen.
+ * Every scene uses a 440-unit-wide viewBox. On a 390px phone the scene is about
+ * 314px wide (0.71x), so 15.5 units stays at or above 11px on screen.
  */
 export const SCENE_WIDTH = 440
-export const FONT_SIZE = 15
-const LINE_HEIGHT = 17
+export const FONT_SIZE = 15.5
+const LINE_HEIGHT = 18
 
 interface SvgTextProps {
   x: number

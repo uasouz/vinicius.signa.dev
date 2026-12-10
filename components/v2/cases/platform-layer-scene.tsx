@@ -23,7 +23,7 @@ const COL_W = 136
 const COL_BOTTOM = 204
 const TOP_BEFORE = 10
 const TOP_AFTER = 130
-const CHIP_W = 128
+const CHIP_W = 130
 const CHIP_H = 32
 const CHIP_Y0 = TOP_BEFORE + 40
 const CHIP_GAP = 40
@@ -101,6 +101,19 @@ export default function PlatformLayerScene({ study }: SceneProps) {
       {TEAMS.map((team, col) => (
         <g key={team}>
           <Edge from={{ x: colCenter(col), y: COL_BOTTOM }} to={{ x: colCenter(col), y: PLATFORM.y }} tone="good" opacity={platformIn} />
+          {/* outline of the lane it used to be, so the saved space stays visible */}
+          <rect
+            x={COL_X[col]}
+            y={TOP_BEFORE}
+            width={COL_W}
+            height={COL_BOTTOM - TOP_BEFORE}
+            rx={8}
+            fill="none"
+            stroke={COLOR.neutral}
+            strokeWidth={1.5}
+            strokeDasharray="5 4"
+            opacity={0.7 * ramp(at('shrink'), 0, 0.5)}
+          />
           <rect
             x={COL_X[col]}
             y={top}
@@ -118,6 +131,7 @@ export default function PlatformLayerScene({ study }: SceneProps) {
           <SvgText x={colCenter(col)} y={COL_BOTTOM - 8} tone="muted">
             ship
           </SvgText>
+          <Packet at={packets[col].point} tone={packets[col].tone} opacity={packets[col].run > 0 && packets[col].run < 1 ? 1 : 0} />
           {BLOCKS.map((block, slot) => {
             const appear = stagger(ramp(at('copies'), 0, 0.7), col * 3 + slot, 9, 0.3)
             const homeY = CHIP_Y0 + slot * CHIP_GAP
@@ -135,10 +149,6 @@ export default function PlatformLayerScene({ study }: SceneProps) {
             )
           })}
         </g>
-      ))}
-
-      {packets.map((packet, col) => (
-        <Packet key={col} at={packet.point} tone={packet.tone} opacity={packet.run > 0 && packet.run < 1 ? 1 : 0} />
       ))}
     </SceneFrame>
   )

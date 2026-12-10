@@ -42,7 +42,7 @@ function CaseCard({ study }: { study: CaseStudy }) {
   return (
     <article
       id={`case-${study.id}`}
-      className="relative rounded-lg border border-alt-border bg-alt-card p-4 transition-colors duration-300 hover:border-alt-accent/50 sm:p-6"
+      className="relative rounded-lg border border-alt-border bg-alt-card p-3 transition-colors duration-300 hover:border-alt-accent/50 sm:p-6"
     >
       <CaseHeader study={study} />
       <div className="mt-5">

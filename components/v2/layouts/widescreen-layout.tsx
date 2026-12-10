@@ -167,7 +167,7 @@ export default function WidescreenLayout({
 
             {/* Right panel - The scene */}
             <div className="flex-1 h-full overflow-y-auto px-8 py-6 flex flex-col justify-center">
-              <div className="w-full max-w-[680px] mx-auto">
+              <div className="w-full max-w-[620px] mx-auto">
                 <CaseScene key={study.id} study={study} />
               </div>
             </div>

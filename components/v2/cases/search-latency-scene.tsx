@@ -106,6 +106,9 @@ export default function SearchLatencyScene({ study }: SceneProps) {
         opacity={cacheIn}
       />
 
+      {/* drawn before the nodes, so a packet slips behind a box instead of covering its label */}
+      <Packet at={packet.point} tone={packet.tone} opacity={flying ? 1 : 0} />
+
       <Node {...APP} label="App" />
       <Node {...API} label="/search" sub="API" />
       <g opacity={lerp(1, 0.45, ramp(at('repeat'), 0, 0.3))}>
@@ -131,7 +134,6 @@ export default function SearchLatencyScene({ study }: SceneProps) {
         cache hit
       </SvgText>
 
-      <Packet at={packet.point} tone={packet.tone} opacity={flying ? 1 : 0} />
     </SceneFrame>
   )
 }

@@ -26,7 +26,7 @@ export default function SceneFrame<Id extends string>({
 }: SceneFrameProps<Id>) {
   const { frame, replay, reducedMotion, ref } = playback
   return (
-    <div ref={ref} className="rounded-lg border border-alt-border bg-alt-darker p-3 sm:p-5">
+    <div ref={ref} className="rounded-lg border border-alt-border bg-alt-darker p-2 sm:p-5">
       <div className="flex gap-1" aria-hidden="true">
         {timeline.steps.map((step, i) => (
           <span
@@ -48,7 +48,7 @@ export default function SceneFrame<Id extends string>({
         role="img"
         aria-label={study.diagramLabel}
         viewBox={`0 0 ${SCENE_WIDTH} ${height}`}
-        className="mx-auto mt-2 block h-auto w-full max-h-[56vh] font-mono"
+        className="mx-auto mt-2 block h-auto w-full max-w-[640px] max-h-[56vh] font-mono"
         focusable="false"
       >
         {children}

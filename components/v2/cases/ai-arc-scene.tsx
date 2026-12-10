@@ -5,7 +5,7 @@ import { SceneProps } from './scene-props'
 import { defineTimeline } from './timeline'
 import { useScenePlayback } from './use-scene-playback'
 
-const HEIGHT = 262
+const HEIGHT = 236
 
 const timeline = defineTimeline([
   { id: 'iarojus-index', ms: 2600, caption: 'IAROJUS: legal documents become embeddings, searched in pgvector.' },
@@ -32,8 +32,8 @@ const TRACK_Y = 26
 const STOP_X = [44, 220, 396]
 
 // IAROJUS: five nodes, snaking right, down, then left.
-const COL_W = 122
-const COL_X = [5, 159, 313]
+const COL_W = 126
+const COL_X = [3, 157, 311]
 const ROW_Y = [96, 176]
 const NODE_H = 44
 const iarojus = {
@@ -130,6 +130,9 @@ export default function AiArcScene({ study }: SceneProps) {
       ))}
       <Packet at={{ x: markerX, y: TRACK_Y }} radius={5} />
 
+      {/* behind the nodes, so a packet slips into a box instead of covering its label */}
+      <Packet at={packetAt} tone="accent" opacity={at(frame.step.id) > 0 ? 1 : 0} />
+
       {/* stage 1 */}
       <g opacity={iarojusOpacity}>
         <Edge from={right(iarojus.documents)} to={left(iarojus.embeddings)} />
@@ -181,7 +184,6 @@ export default function AiArcScene({ study }: SceneProps) {
         <Node {...car.resolved} label="resolved" sub="request" tone="good" subTone="good" />
       </g>
 
-      <Packet at={packetAt} tone="accent" opacity={at(frame.step.id) > 0 ? 1 : 0} />
     </SceneFrame>
   )
 }
