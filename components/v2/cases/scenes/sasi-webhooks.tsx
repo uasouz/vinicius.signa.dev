@@ -135,7 +135,9 @@ const SIM = simulate()
 const SIZE: Vec2 = [640, 430]
 const UNIT = 24
 const PLATE_SIZE = { w: 15, d: 8.4 }
-const ORIGIN = plateOrigin(SIZE[0], PLATE_SIZE, UNIT, 118)
+// Shifted left of centre: the right side carries the workers and endpoints callouts.
+const CENTRED = plateOrigin(SIZE[0], PLATE_SIZE, UNIT, 118)
+const ORIGIN: Vec2 = [CENTRED[0] - 26, CENTRED[1]]
 
 const PRODUCER = { x: 0.6, y: 3.4, w: 1.6, d: 1.6, h: 1.5 }
 const QUEUE = { x: 3.2, y: 3.7, w: 4.4, d: 1.0, h: 0.35 }
