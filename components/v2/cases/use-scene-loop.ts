@@ -48,7 +48,8 @@ export function useSceneLoop<Id extends string>(timeline: Timeline<Id>, still: I
   const ref = useRef<HTMLDivElement>(null)
   const reducedMotion = usePrefersReducedMotion()
   const onScreen = useOnScreen(ref)
-  const stillAt = timeline.steps.find((step) => step.id === still)?.end ?? 0
+  // One millisecond inside the step, so the caption still names it.
+  const stillAt = (timeline.steps.find((step) => step.id === still)?.end ?? 1) - 1
   const [elapsed, setElapsed] = useState(0)
 
   useEffect(() => {
