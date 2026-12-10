@@ -1,13 +1,16 @@
 import { useState, useEffect } from 'react'
 import { me } from '../me'
-import WidescreenLayout from '../components/v2/layouts/widescreen-layout'
+import WidescreenLayout, { WidescreenSection } from '../components/v2/layouts/widescreen-layout'
 import DefaultLayout from '../components/v2/layouts/default-layout'
 import { WIDESCREEN } from '../constants/content'
+import { CASES } from '../constants/cases'
+import { CaseId } from '../types/case'
 
 export default function Home() {
   const [isWidescreen, setIsWidescreen] = useState(false)
   const [showScrollTop, setShowScrollTop] = useState(false)
-  const [activeSection, setActiveSection] = useState<'about' | 'experience'>('about')
+  const [activeSection, setActiveSection] = useState<WidescreenSection>('about')
+  const [selectedCase, setSelectedCase] = useState<CaseId>(CASES[0].id)
   const [selectedExp, setSelectedExp] = useState(0)
   const [showVisitCard, setShowVisitCard] = useState(false)
 
@@ -44,6 +47,8 @@ export default function Home() {
         me={me}
         activeSection={activeSection}
         setActiveSection={setActiveSection}
+        selectedCase={selectedCase}
+        setSelectedCase={setSelectedCase}
         selectedExp={selectedExp}
         setSelectedExp={setSelectedExp}
         showVisitCard={showVisitCard}
