@@ -1,5 +1,7 @@
 
-export const me = {
+import { Experience, Me } from './types/me'
+
+export const me: Me = {
   name: "Vinícius M. Lopes",
   nationality: "Brazilian",
   photo: "https://github.com/uasouz.png",
@@ -17,18 +19,22 @@ export const me = {
     //                   My professional career started at the age of 16, when I got my first job as a freelancer website developer, after that 
     // i have been in many projects as consultant and developer, working with many different technologies and languages.`,
     skills: [
-      "Node.js",
-      "TypeScript",
-      "JavaScript",
       "Golang",
+      "TypeScript",
+      "Java",
       "Python",
-      "Terraform"
+      "LLM Agents",
+      "RAG",
+      "Kubernetes",
+      "Terraform",
+      "PostgreSQL"
     ]
   },
-  experience: [
+  experience: ([
     {
       title: "Freelance Website Developer",
       company: "Freelance",
+      id: "freelance",
       achievements: ["Created websites and integrations with PHP, MySQL and WordPress"],
       startDate: "July/2012",
       endDate: "January/2014",
@@ -38,6 +44,7 @@ export const me = {
     {
       title: "Intern",
       company: "RNP PoP-AM",
+      id: "rnp",
       achievements: [
         "Created integrations and tools for report generation in Perl for extraction of reports from Redmine and Zabbix systems",
         "Found and reported a vulnerability that allowed account impersonation by another student through headers manipulation at the college system."
@@ -50,6 +57,7 @@ export const me = {
     {
       title: "Mobile and Backend Developer",
       company: "ZenoSoft",
+      id: "zenosoft",
       achievements: [
         "Developed the first android version of the City of Manaus bus route and schedule tracking app (\"Cadê meu ônibus\").",
         "Created APIs and integrations with Node.js and PHP for local fintech startups.",
@@ -63,6 +71,7 @@ export const me = {
     {
       title: "Mobile and Backend Developer",
       company: "NuCash",
+      id: "nucash",
       achievements: [
         "Integrated with financial services APIs to allow hundreds of instant transactions daily.",
         "Led the existent team into migrating the mobile application to native technology.",
@@ -80,6 +89,7 @@ export const me = {
     {
       title: "FullStack Development Consultant",
       company: "Objeto Inc",
+      id: "objeto",
       achievements: [
         "Customized and optimized a scheduling system based on Cal.com, an Open Source project for scheduling written in TypeScript.",
         "Collaborated with a cross-functional team to troubleshoot and fix issues in the system.",
@@ -94,12 +104,13 @@ export const me = {
     {
       title: "Software Architect",
       company: "SASI",
+      id: "sasi",
       achievements: [
         "Planned and managed cloud resources and services in two clouds and 11 accounts on our OU.",
         "Ensured organizational compliance with ISO-27001 and LGPD/GDPR standards.",
         "Established and directed a top-performing team from the ground up, leveraging expertise in talent identification and hiring to support the product evolution and the company's objectives.",
-        "Maintained and evolved the project to support the company's growth, enabling it to serve hundreds of thousands of users",
-        "Designed and implemented highly scalable services with Golang and Node.js.",
+        "Maintained and evolved the project to support the company's growth, enabling it to serve hundreds of thousands of users, with strong observability practices using Grafana and Loki.",
+        "Designed and implemented highly scalable services with Golang and Node.js that handle millions of requests every day.",
         "Delivered a scheduling system integrated to the platform that handles more than 200,000 users every week."
       ],
       startDate: "November/2019",
@@ -111,30 +122,60 @@ export const me = {
     {
       title: "Software Developer",
       company: "idwall",
+      id: "idwall",
       achievements: [
-        "Worked on a team that architected and developed a set of backend services that allowed other teams in the organization to deliver more reliable, secure and uniform services with less effort and reducing the usual development time from 12 to 2 weeks",
-        "Collaborated with colleagues within and outside my team to enhance general software quality practices."
+        "Improved the authentication and authorization ecosystem by migrating legacy systems.",
+        "Developed a core part of an orchestration engine built on open source specifications and technology.",
+        "Worked on a team that architected and developed a set of backend services that allowed other teams in the organization to deliver more reliable, secure and uniform services with less effort, reducing the usual development time from 12 to 2 weeks.",
+        "Worked with team members and cross-functional partners to improve software quality practices, using Prometheus and Datadog to track service quality and logs and to build dashboards."
       ],
       startDate: "October/2023",
       endDate: "November/2025",
       location: "Brazil",
       technologies: ["GCP", "PostgreSQL", "Java", "Spring Boot",
-        "TypeScript", "JavaScript", "Python"]
+        "TypeScript", "JavaScript", "Python", "Prometheus", "Datadog"]
+    },
+    {
+      title: "AI Backend Engineer (Contract)",
+      company: "IAROJUS",
+      id: "iarojus",
+      achievements: [
+        "Developed and maintained a multi-tenant AI-powered SaaS platform for legal document analysis and generation, designing prompt chains for document summarization, argument extraction and context-aware drafting with OpenAI and Gemini models.",
+        "Built production RAG pipelines with vector similarity search (pgvector) and streaming AI responses, enabling conversational AI over domain-specific documents."
+      ],
+      startDate: "May/2024",
+      endDate: "December/2024",
+      location: "Manaus, Brazil (Remote)",
+      technologies: ["TypeScript", "PostgreSQL", "pgvector", "OpenAI", "Gemini", "RAG"]
     },
     {
       title: "Simulation Engineer",
       company: "Matrices",
+      id: "matrices",
       achievements: [
         "Developed environments to enable safe and fast training of LLM models.",
         "Collaborated closely with the founding team to review and optimize the platform's overall architecture, resulting in enhanced scalability."
       ],
       startDate: "November/2025",
-      endDate: "Present",
-      location: "US (Remote)",
+      endDate: "May/2026",
+      location: "San Francisco, US (Remote)",
       technologies: ["PostgreSQL",
         "TypeScript", "JavaScript", "React"]
+    },
+    {
+      title: "AI Native Engineer",
+      company: "CarOnSale",
+      id: "caronsale",
+      achievements: [
+        "Developed AI voice agents for customer-facing service, with complex workflows and tools.",
+        "Created skills for agent-driven development."
+      ],
+      startDate: "May/2026",
+      endDate: "Present",
+      location: "Berlin, Germany",
+      technologies: ["AI Agents", "Voice AI", "LLM Tooling", "TypeScript"]
     }
-  ].reverse()
+  ] satisfies Experience[]).reverse()
 }
 
 export default me 

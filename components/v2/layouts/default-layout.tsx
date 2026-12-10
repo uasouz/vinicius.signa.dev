@@ -10,7 +10,7 @@ import ExperienceCardV2 from '../experience-card'
 import SectionHeadingV2 from '../section-heading'
 import VisitCard from '../visit-card'
 import { Me } from '../../../types/me'
-import { CONTACT_TEXT, CV_PATH, SITE_URL, SOCIAL_LINKS } from '../../../constants/content'
+import { ROLE, CONTACT_TEXT, CV_PATH, SITE_URL, SOCIAL_LINKS } from '../../../constants/content'
 
 interface DefaultLayoutProps {
   me: Me
@@ -36,9 +36,9 @@ export default function DefaultLayout({
   return (
     <main className="bg-alt-dark min-h-screen relative overflow-x-hidden">
       <Head>
-        <title>{me.name} | Software Developer</title>
+        <title>{`${me.name} | ${ROLE}`}</title>
         <meta charSet="utf-8" />
-        <meta name="description" content={`${me.name} | Software Developer | Portfolio`} />
+        <meta name="description" content={`${me.name} | ${ROLE} | Portfolio`} />
       </Head>
 
       {/* Background gradient glow effect */}
@@ -63,7 +63,8 @@ export default function DefaultLayout({
           <div className="mt-8 space-y-6">
             {me.experience.map((experience, index) => (
               <ExperienceCardV2
-                key={index}
+                key={experience.id}
+                companyId={experience.id}
                 title={experience.title}
                 company={experience.company}
                 achievements={experience.achievements}
@@ -128,7 +129,7 @@ export default function DefaultLayout({
         isOpen={showVisitCard}
         onClose={() => setShowVisitCard(false)}
         name={me.name}
-        title="Software Developer"
+        title={ROLE}
         email={me.contact.email}
         github={SOCIAL_LINKS.github}
         linkedin={SOCIAL_LINKS.linkedin}

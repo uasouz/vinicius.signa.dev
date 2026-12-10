@@ -1,4 +1,8 @@
+import CompanyCases from './cases/company-cases'
+import { CompanyId } from '../../types/me'
+
 interface ExperienceCardAltProps {
+  companyId: CompanyId
   title: string
   company: string
   achievements: string[]
@@ -9,6 +13,7 @@ interface ExperienceCardAltProps {
 }
 
 export default function ExperienceCardAlt({
+  companyId,
   title,
   company,
   achievements,
@@ -63,6 +68,8 @@ export default function ExperienceCardAlt({
           ))}
         </div>
       )}
+
+      <CompanyCases company={companyId} className="mt-6 border-t border-alt-border pt-4 sm:pl-4" />
     </div>
   )
 }

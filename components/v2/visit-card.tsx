@@ -40,7 +40,7 @@ export default function VisitCard({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `${name} | Software Developer`,
+          title: `${name} | ${title}`,
           text: 'Check out my contact card!',
           url: shareUrl,
         })

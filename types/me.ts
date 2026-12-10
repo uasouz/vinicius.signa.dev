@@ -8,7 +8,20 @@ export interface Me {
   experience: Experience[];
 }
 
+export type CompanyId =
+  | 'caronsale'
+  | 'matrices'
+  | 'iarojus'
+  | 'idwall'
+  | 'sasi'
+  | 'objeto'
+  | 'nucash'
+  | 'zenosoft'
+  | 'rnp'
+  | 'freelance';
+
 export interface Experience {
+  id: CompanyId;
   endDate: string;
   startDate: string;
   title: string;

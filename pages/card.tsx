@@ -6,7 +6,7 @@ import { faGithub, faLinkedinIn } from '@fortawesome/free-brands-svg-icons'
 import { faEnvelope, faGlobe, faArrowLeft } from '@fortawesome/free-solid-svg-icons'
 import { QRCodeSVG } from 'qrcode.react'
 import ContactLink from '../components/v2/contact-link'
-import { SITE_URL, SOCIAL_LINKS } from '../constants/content'
+import { ROLE, SITE_URL, SOCIAL_LINKS } from '../constants/content'
 
 const cardUrl = `${SITE_URL}/card`
 // Static OG image - place og-card.png (1200x630) in /public folder
@@ -18,13 +18,13 @@ export default function CardPage() {
       <Head>
         <title>{me.name} | Contact Card</title>
         <meta charSet="utf-8" />
-        <meta name="description" content={`${me.name} - Software Developer | Contact Card`} />
+        <meta name="description" content={`${me.name} - ${ROLE} | Contact Card`} />
 
         {/* Open Graph / Facebook */}
         <meta property="og:type" content="website" />
         <meta property="og:url" content={cardUrl} />
-        <meta property="og:title" content={`${me.name} | Software Developer`} />
-        <meta property="og:description" content="Software Developer with 10+ years of experience. Get in touch!" />
+        <meta property="og:title" content={`${me.name} | ${ROLE}`} />
+        <meta property="og:description" content={`${ROLE} with 10+ years of experience. Get in touch!`} />
         <meta property="og:image" content={ogImageUrl} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
@@ -32,8 +32,8 @@ export default function CardPage() {
         {/* Twitter */}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:url" content={cardUrl} />
-        <meta name="twitter:title" content={`${me.name} | Software Developer`} />
-        <meta name="twitter:description" content="Software Developer with 10+ years of experience. Get in touch!" />
+        <meta name="twitter:title" content={`${me.name} | ${ROLE}`} />
+        <meta name="twitter:description" content={`${ROLE} with 10+ years of experience. Get in touch!`} />
         <meta name="twitter:image" content={ogImageUrl} />
       </Head>
 
@@ -68,7 +68,7 @@ export default function CardPage() {
                 </div>
                 <div>
                   <h1 className="text-xl sm:text-2xl font-bold text-alt-accent">{me.name}</h1>
-                  <p className="text-alt-muted text-sm">Software Developer</p>
+                  <p className="text-alt-muted text-sm">{ROLE}</p>
                 </div>
               </div>
 
