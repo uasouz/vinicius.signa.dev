@@ -63,7 +63,8 @@ export default function DefaultLayout({
           <div className="mt-8 space-y-6">
             {me.experience.map((experience, index) => (
               <ExperienceCardV2
-                key={index}
+                key={experience.id}
+                companyId={experience.id}
                 title={experience.title}
                 company={experience.company}
                 achievements={experience.achievements}

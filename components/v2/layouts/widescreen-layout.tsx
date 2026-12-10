@@ -3,6 +3,7 @@ import Head from 'next/head'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faEnvelope, faDownload } from '@fortawesome/free-solid-svg-icons'
 import Navbar from '../navbar'
+import CompanyCases from '../cases/company-cases'
 import SocialLinks from '../social-links'
 import VisitCard from '../visit-card'
 import { Me } from '../../../types/me'
@@ -189,6 +190,12 @@ export default function WidescreenLayout({
                     </div>
                   </div>
                 )}
+
+                <CompanyCases
+                  key={me.experience[selectedExp].id}
+                  company={me.experience[selectedExp].id}
+                  className="mt-8 border-t border-alt-border pt-6"
+                />
               </div>
             </div>
 
