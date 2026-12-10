@@ -35,15 +35,17 @@ interface MarbleProps {
   trail?: readonly Vec3[]
   r?: number
   opacity?: number
+  /** Height of the surface under the marble that its shadow falls on. */
+  ground?: number
 }
 
 /** A glossy marble: radial gradient, white highlight, soft glow, ground shadow. */
-export function Marble({ at, tone, trail = [], r = 7, opacity = 1 }: MarbleProps) {
+export function Marble({ at, tone, trail = [], r = 7, opacity = 1, ground = 0 }: MarbleProps) {
   const iso = useIso()
   if (opacity <= 0) return null
   const [x, y, z] = at
   const [sx, sy] = iso.at(x, y, z)
-  const [gx, gy] = iso.at(x, y, 0)
+  const [gx, gy] = iso.at(x, y, ground)
   const color = TONES[tone]
   return (
     <g opacity={opacity}>
