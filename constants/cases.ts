@@ -78,22 +78,42 @@ export const CASES: readonly CaseStudy[] = [
   {
     id: 'sasi-webhooks',
     company: 'sasi',
-    status: 'coming',
-    title: 'A hyperscaling webhook system',
-    summary: 'A webhook system that adds and removes workers as load rises and falls, and fans every delivery out to its endpoint.',
+    status: 'written',
+    title: 'Per-tenant webhooks for ~1,400 customers',
+    summary:
+      'A webhook orchestrator that gives every customer its own API Gateway, Lambda, SQS queue and dead-letter queue, so no single customer can use up the write capacity for everyone.',
+    metric: { label: 'Webhook pipelines', before: '1 shared endpoint', after: '1 per tenant (~1,400)' },
+    beats: {
+      problem:
+        'About 1,400 tenants received notifications and alerts from the main system through one shared webhook endpoint. Each tenant could have hundreds of thousands of mobile users, so one busy tenant could take the whole write capacity.',
+      approach:
+        'Built a small webhook orchestrator that creates and manages an API Gateway config, a Lambda, an SQS queue and a dead-letter queue for each customer.',
+      result:
+        'Every tenant is isolated. The system stayed available and processed every message, even through spikes of hundreds of thousands of requests.',
+    },
     scene: 'sasi-webhooks',
     diagramLabel:
-      'Isometric diagram of event marbles entering a queue. Workers spawn as the backlog grows and despawn as it drains, and deliveries fan out to many endpoints.',
+      'Isometric diagram of many tenants sending webhooks into one shared endpoint until one busy tenant floods it. An orchestrator then builds a separate lane for each tenant, with its own API Gateway, Lambda, SQS queue and dead-letter queue, and a spike in one lane no longer affects the others.',
   },
   {
     id: 'sasi-alerts',
     company: 'sasi',
-    status: 'coming',
-    title: 'Real-time alert systems',
-    summary: 'Alert systems that check a live event stream against rules and send alerts to devices and channels the moment one matches.',
+    status: 'written',
+    title: 'Real-time alerts from offline-first apps',
+    summary:
+      'A no-code platform for dynamic apps with backend-driven UI that collects real-time data from hundreds of thousands to millions of users, even without internet.',
+    metric: { label: 'Users served', after: 'hundreds of thousands to millions' },
+    beats: {
+      problem:
+        'Data had to reach monitoring and processing systems in real time from mobile apps used by hundreds of thousands to millions of people, even when those apps lost their internet connection.',
+      approach:
+        'A no-code platform builds dynamic apps whose UI and actions the backend drives. The apps work offline first and sync when they reconnect. The backend routes each message to the monitoring and data-processing systems, including the per-tenant webhook pipelines, and sends push notifications back.',
+      result:
+        'Real-time data collection that keeps working without internet, with a good level of UI customization and push notification support.',
+    },
     scene: 'sasi-alerts',
     diagramLabel:
-      'Isometric diagram of an event stream passing a rules engine. A match lights up and alerts fan out to devices and channels immediately.',
+      'Isometric diagram of phones running backend-driven apps that keep collecting data while offline. When they reconnect, the data syncs to the backend, which routes it to monitoring, data processing and the webhook pipelines, and push notifications return to the phones.',
   },
   {
     id: 'idwall-platform',
