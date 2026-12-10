@@ -6,6 +6,7 @@ import Navbar from '../navbar'
 import SocialLinks from '../social-links'
 import HeroV2 from '../hero'
 import AboutV2 from '../about'
+import CaseStudies from '../case-studies'
 import ExperienceCardV2 from '../experience-card'
 import SectionHeadingV2 from '../section-heading'
 import VisitCard from '../visit-card'
@@ -22,6 +23,7 @@ interface DefaultLayoutProps {
 
 const NAV_LINKS = [
   { href: '#about', label: 'About' },
+  { href: '#case-studies', label: 'Case Studies' },
   { href: '#experience', label: 'Experience' },
   { href: '#contact', label: 'Contact' },
 ]
@@ -57,9 +59,15 @@ export default function DefaultLayout({
           <AboutV2 me={me} />
         </section>
 
+        {/* Case Studies Section */}
+        <section id="case-studies" className="py-16 md:py-24">
+          <SectionHeadingV2 number={2} title="Case Studies" />
+          <CaseStudies />
+        </section>
+
         {/* Experience Section */}
         <section id="experience" className="py-16 md:py-24">
-          <SectionHeadingV2 number={2} title="Experience" />
+          <SectionHeadingV2 number={3} title="Experience" />
           <div className="mt-8 space-y-6">
             {me.experience.map((experience, index) => (
               <ExperienceCardV2
@@ -78,7 +86,7 @@ export default function DefaultLayout({
 
         {/* Contact Section */}
         <section id="contact" className="py-16 md:py-24">
-          <SectionHeadingV2 number={3} title="Get In Touch" />
+          <SectionHeadingV2 number={4} title="Get In Touch" />
           <div className="mt-8 text-center max-w-2xl mx-auto">
             <p className="text-alt-muted text-lg mb-8">
               {CONTACT_TEXT.longDescription}
