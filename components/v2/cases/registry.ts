@@ -1,6 +1,7 @@
 import { SceneKey } from '../../../types/case'
 import { SceneComponent } from './scene-props'
 import NucashKotlinScene from './scenes/nucash-kotlin'
+import NucashMicroservicesScene from './scenes/nucash-microservices'
 import NucashSearchScene from './scenes/nucash-search'
 import PendingScene from './scenes/pending-scene'
 import SasiWebhooksScene from './scenes/sasi-webhooks'
@@ -9,7 +10,7 @@ import SasiWebhooksScene from './scenes/sasi-webhooks'
 export const SCENES: Record<SceneKey, SceneComponent> = {
   'nucash-search': NucashSearchScene,
   'nucash-kotlin': NucashKotlinScene,
-  'nucash-microservices': PendingScene,
+  'nucash-microservices': NucashMicroservicesScene,
   'sasi-scheduling': PendingScene,
   'sasi-aws-org': PendingScene,
   'sasi-webhooks': SasiWebhooksScene,
