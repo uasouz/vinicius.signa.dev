@@ -3,22 +3,15 @@ import Head from 'next/head'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faEnvelope, faDownload } from '@fortawesome/free-solid-svg-icons'
 import Navbar from '../navbar'
-import { CaseBeats, CaseHeader, CaseScene } from '../case-studies'
 import SocialLinks from '../social-links'
 import VisitCard from '../visit-card'
-import { CASES, CASES_BY_ID } from '../../../constants/cases'
-import { CaseId } from '../../../types/case'
 import { Me } from '../../../types/me'
 import { ROLE, HERO_TEXT, ABOUT_TEXT, CONTACT_TEXT, CV_PATH, SITE_URL, SOCIAL_LINKS } from '../../../constants/content'
 
-export type WidescreenSection = 'about' | 'cases' | 'experience'
-
 interface WidescreenLayoutProps {
   me: Me
-  activeSection: WidescreenSection
-  setActiveSection: (section: WidescreenSection) => void
-  selectedCase: CaseId
-  setSelectedCase: (id: CaseId) => void
+  activeSection: 'about' | 'experience'
+  setActiveSection: (section: 'about' | 'experience') => void
   selectedExp: number
   setSelectedExp: (index: number) => void
   showVisitCard: boolean
@@ -29,8 +22,6 @@ export default function WidescreenLayout({
   me,
   activeSection,
   setActiveSection,
-  selectedCase,
-  setSelectedCase,
   selectedExp,
   setSelectedExp,
   showVisitCard,
@@ -38,11 +29,8 @@ export default function WidescreenLayout({
 }: WidescreenLayoutProps) {
   const tabs = [
     { id: 'about', label: 'About', active: activeSection === 'about', onClick: () => setActiveSection('about') },
-    { id: 'cases', label: 'Cases', active: activeSection === 'cases', onClick: () => setActiveSection('cases') },
     { id: 'experience', label: 'Experience', active: activeSection === 'experience', onClick: () => setActiveSection('experience') },
   ]
-
-  const study = CASES_BY_ID[selectedCase]
 
   return (
     <main className="bg-alt-dark h-screen overflow-hidden">
@@ -129,58 +117,13 @@ export default function WidescreenLayout({
           </div>
         </div>
 
-        {/* Cases Section - Three column layout: list, story, living diagram */}
-        <div className={`h-full transition-opacity duration-300 ${activeSection === 'cases' ? 'opacity-100' : 'opacity-0 hidden'}`}>
-          <div className="h-full flex">
-            {/* Left panel - Case list */}
-            <div className="w-1/5 min-w-[260px] h-full border-r border-alt-border overflow-y-auto">
-              <div className="p-4">
-                <h3 className="text-alt-accent font-mono text-sm mb-2 px-3">02. Case Studies</h3>
-                <div className="space-y-1">
-                  {CASES.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => setSelectedCase(item.id)}
-                      aria-pressed={selectedCase === item.id}
-                      className={`w-full text-left px-3 py-3 rounded-lg transition-all duration-200 ${
-                        selectedCase === item.id
-                          ? 'bg-alt-card border-l-2 border-alt-accent'
-                          : 'hover:bg-alt-card/50 border-l-2 border-transparent'
-                      }`}
-                    >
-                      <p className={`font-medium text-sm ${selectedCase === item.id ? 'text-alt-accent' : 'text-alt-light'}`}>
-                        {item.company}
-                      </p>
-                      <p className="text-alt-muted text-xs mt-0.5">{item.metric.label}: {item.metric.before ? `${item.metric.before} → ` : ''}{item.metric.after}</p>
-                      <p className="text-alt-muted/70 text-xs mt-1 font-mono">{item.period}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Middle panel - The story */}
-            <div className="w-[26%] min-w-[320px] h-full overflow-y-auto border-r border-alt-border px-8 py-6">
-              <CaseHeader study={study} />
-              <CaseBeats study={study} className="mt-6" />
-            </div>
-
-            {/* Right panel - The scene */}
-            <div className="flex-1 h-full overflow-y-auto px-8 py-6 flex flex-col justify-center">
-              <div className="w-full max-w-[820px] mx-auto">
-                <CaseScene key={study.id} study={study} />
-              </div>
-            </div>
-          </div>
-        </div>
-
         {/* Experience Section - Three column layout */}
         <div className={`h-full transition-opacity duration-300 ${activeSection === 'experience' ? 'opacity-100' : 'opacity-0 hidden'}`}>
           <div className="h-full flex">
             {/* Left panel - Experience list */}
             <div className="w-1/4 min-w-[280px] h-full border-r border-alt-border overflow-y-auto">
               <div className="p-4">
-                <h3 className="text-alt-accent font-mono text-sm mb-2 px-3">03. Experience</h3>
+                <h3 className="text-alt-accent font-mono text-sm mb-2 px-3">02. Experience</h3>
                 <div className="space-y-1">
                   {me.experience.map((exp, index) => (
                     <button
@@ -253,7 +196,7 @@ export default function WidescreenLayout({
             <div className="w-1/4 min-w-[280px] h-full border-l border-alt-border flex flex-col justify-center px-8">
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-alt-accent font-mono text-sm mb-2">04. Get In Touch</h3>
+                  <h3 className="text-alt-accent font-mono text-sm mb-2">03. Get In Touch</h3>
                   <p className="text-alt-muted text-sm leading-relaxed mb-4">
                     {CONTACT_TEXT.shortDescription}
                   </p>
