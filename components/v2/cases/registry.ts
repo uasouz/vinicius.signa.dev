@@ -3,6 +3,7 @@ import { SceneComponent } from './scene-props'
 import NucashKotlinScene from './scenes/nucash-kotlin'
 import NucashSearchScene from './scenes/nucash-search'
 import PendingScene from './scenes/pending-scene'
+import SasiAlertsScene from './scenes/sasi-alerts'
 import SasiAwsOrgScene from './scenes/sasi-aws-org'
 import SasiSchedulingScene from './scenes/sasi-scheduling'
 import SasiWebhooksScene from './scenes/sasi-webhooks'
@@ -15,7 +16,7 @@ export const SCENES: Record<SceneKey, SceneComponent> = {
   'sasi-scheduling': SasiSchedulingScene,
   'sasi-aws-org': SasiAwsOrgScene,
   'sasi-webhooks': SasiWebhooksScene,
-  'sasi-alerts': PendingScene,
+  'sasi-alerts': SasiAlertsScene,
   'idwall-platform': PendingScene,
   'idwall-eib': PendingScene,
   'iarojus-rag': PendingScene,
