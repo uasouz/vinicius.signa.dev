@@ -17,12 +17,15 @@ export const me = {
     //                   My professional career started at the age of 16, when I got my first job as a freelancer website developer, after that 
     // i have been in many projects as consultant and developer, working with many different technologies and languages.`,
     skills: [
-      "Node.js",
-      "TypeScript",
-      "JavaScript",
       "Golang",
+      "TypeScript",
+      "Java",
       "Python",
-      "Terraform"
+      "LLM Agents",
+      "RAG",
+      "Kubernetes",
+      "Terraform",
+      "PostgreSQL"
     ]
   },
   experience: [
@@ -98,8 +101,8 @@ export const me = {
         "Planned and managed cloud resources and services in two clouds and 11 accounts on our OU.",
         "Ensured organizational compliance with ISO-27001 and LGPD/GDPR standards.",
         "Established and directed a top-performing team from the ground up, leveraging expertise in talent identification and hiring to support the product evolution and the company's objectives.",
-        "Maintained and evolved the project to support the company's growth, enabling it to serve hundreds of thousands of users",
-        "Designed and implemented highly scalable services with Golang and Node.js.",
+        "Maintained and evolved the project to support the company's growth, enabling it to serve hundreds of thousands of users, with strong observability practices using Grafana and Loki.",
+        "Designed and implemented highly scalable services with Golang and Node.js that handle millions of requests every day.",
         "Delivered a scheduling system integrated to the platform that handles more than 200,000 users every week."
       ],
       startDate: "November/2019",
@@ -112,14 +115,28 @@ export const me = {
       title: "Software Developer",
       company: "idwall",
       achievements: [
-        "Worked on a team that architected and developed a set of backend services that allowed other teams in the organization to deliver more reliable, secure and uniform services with less effort and reducing the usual development time from 12 to 2 weeks",
-        "Collaborated with colleagues within and outside my team to enhance general software quality practices."
+        "Improved the authentication and authorization ecosystem by migrating legacy systems.",
+        "Developed a core part of an orchestration engine built on open source specifications and technology.",
+        "Worked on a team that architected and developed a set of backend services that allowed other teams in the organization to deliver more reliable, secure and uniform services with less effort, reducing the usual development time from 12 to 2 weeks.",
+        "Worked with team members and cross-functional partners to improve software quality practices, using Prometheus and Datadog to track service quality and logs and to build dashboards."
       ],
       startDate: "October/2023",
       endDate: "November/2025",
       location: "Brazil",
       technologies: ["GCP", "PostgreSQL", "Java", "Spring Boot",
-        "TypeScript", "JavaScript", "Python"]
+        "TypeScript", "JavaScript", "Python", "Prometheus", "Datadog"]
+    },
+    {
+      title: "AI Backend Engineer (Contract)",
+      company: "IAROJUS",
+      achievements: [
+        "Developed and maintained a multi-tenant AI-powered SaaS platform for legal document analysis and generation, designing prompt chains for document summarization, argument extraction and context-aware drafting with OpenAI and Gemini models.",
+        "Built production RAG pipelines with vector similarity search (pgvector) and streaming AI responses, enabling conversational AI over domain-specific documents."
+      ],
+      startDate: "May/2024",
+      endDate: "December/2024",
+      location: "Manaus, Brazil (Remote)",
+      technologies: ["TypeScript", "PostgreSQL", "pgvector", "OpenAI", "Gemini", "RAG"]
     },
     {
       title: "Simulation Engineer",
@@ -129,10 +146,22 @@ export const me = {
         "Collaborated closely with the founding team to review and optimize the platform's overall architecture, resulting in enhanced scalability."
       ],
       startDate: "November/2025",
-      endDate: "Present",
-      location: "US (Remote)",
+      endDate: "May/2026",
+      location: "San Francisco, US (Remote)",
       technologies: ["PostgreSQL",
         "TypeScript", "JavaScript", "React"]
+    },
+    {
+      title: "AI Native Engineer",
+      company: "CarOnSale",
+      achievements: [
+        "Developed AI voice agents for customer-facing service, with complex workflows and tools.",
+        "Created skills for agent-driven development."
+      ],
+      startDate: "May/2026",
+      endDate: "Present",
+      location: "Berlin, Germany",
+      technologies: ["AI Agents", "Voice AI", "LLM Tooling", "TypeScript"]
     }
   ].reverse()
 }

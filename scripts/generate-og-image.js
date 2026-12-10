@@ -145,7 +145,7 @@ async function generateOgImage() {
                                           fontSize: '20px',
                                           color: '#8892b0',
                                         },
-                                        children: 'Software Developer',
+                                        children: 'AI Native Engineer',
                                       },
                                     },
                                   ],

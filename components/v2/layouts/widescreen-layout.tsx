@@ -6,7 +6,7 @@ import Navbar from '../navbar'
 import SocialLinks from '../social-links'
 import VisitCard from '../visit-card'
 import { Me } from '../../../types/me'
-import { HERO_TEXT, ABOUT_TEXT, CONTACT_TEXT, CV_PATH, SITE_URL, SOCIAL_LINKS } from '../../../constants/content'
+import { ROLE, HERO_TEXT, ABOUT_TEXT, CONTACT_TEXT, CV_PATH, SITE_URL, SOCIAL_LINKS } from '../../../constants/content'
 
 interface WidescreenLayoutProps {
   me: Me
@@ -35,9 +35,9 @@ export default function WidescreenLayout({
   return (
     <main className="bg-alt-dark h-screen overflow-hidden">
       <Head>
-        <title>{me.name} | Software Developer</title>
+        <title>{`${me.name} | ${ROLE}`}</title>
         <meta charSet="utf-8" />
-        <meta name="description" content={`${me.name} | Software Developer | Portfolio`} />
+        <meta name="description" content={`${me.name} | ${ROLE} | Portfolio`} />
       </Head>
 
       {/* Background gradient glow effect */}
@@ -251,7 +251,7 @@ export default function WidescreenLayout({
         isOpen={showVisitCard}
         onClose={() => setShowVisitCard(false)}
         name={me.name}
-        title="Software Developer"
+        title={ROLE}
         email={me.contact.email}
         github={SOCIAL_LINKS.github}
         linkedin={SOCIAL_LINKS.linkedin}
