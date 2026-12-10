@@ -2,6 +2,7 @@ import { SceneKey } from '../../../types/case'
 import { SceneComponent } from './scene-props'
 import NucashKotlinScene from './scenes/nucash-kotlin'
 import NucashSearchScene from './scenes/nucash-search'
+import IarojusRagScene from './scenes/iarojus-rag'
 import PendingScene from './scenes/pending-scene'
 import SasiWebhooksScene from './scenes/sasi-webhooks'
 
@@ -16,7 +17,7 @@ export const SCENES: Record<SceneKey, SceneComponent> = {
   'sasi-alerts': PendingScene,
   'idwall-platform': PendingScene,
   'idwall-eib': PendingScene,
-  'iarojus-rag': PendingScene,
+  'iarojus-rag': IarojusRagScene,
   'matrices-envs': PendingScene,
   'caronsale-voice': PendingScene,
 }
