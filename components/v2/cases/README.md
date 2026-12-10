@@ -23,13 +23,12 @@ components/v2/cases/
     callout.tsx        Callout, HandNote, MonoLabel
   scenes/
     <scene-key>.tsx    One file per scene, named after its SceneKey.
-    pending-scene.tsx  Placeholder for scenes not built yet.
 ```
 
 ## Build a scene
 
 1. Create `scenes/<scene-key>.tsx`, for example `scenes/sasi-alerts.tsx`.
-2. In `registry.ts`, import it and replace `PendingScene` on its key.
+2. In `registry.ts`, import it and add it on its key.
 3. Run `npx tsc --noEmit -p .` and look at it in the browser (Experience, then the company, then the pill).
 
 Skeleton:
