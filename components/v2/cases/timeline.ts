@@ -25,6 +25,8 @@ export interface Frame<Id extends string> {
   elapsed: number
   total: number
   index: number
+  /** Number of steps in the timeline. */
+  stepCount: number
   step: TimedStep<Id>
   done: boolean
   /** Progress of a step in 0..1: 0 before it starts, 1 once it has ended. */
@@ -53,6 +55,7 @@ export function frameAt<Id extends string>(timeline: Timeline<Id>, elapsed: numb
     elapsed: clamped,
     total,
     index,
+    stepCount: steps.length,
     step: steps[index],
     done: clamped >= total,
     at: (id) => progress.get(id) ?? 0,

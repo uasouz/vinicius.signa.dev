@@ -7,6 +7,9 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        hand: ['var(--font-hand)', 'cursive'],
+      },
       transitionProperty: {
         'height': 'height'
       },
