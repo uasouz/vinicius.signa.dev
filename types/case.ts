@@ -5,7 +5,8 @@ export type SceneKey = 'search-latency' | 'platform-layer' | 'scale-out' | 'ai-a
 
 export interface CaseMetric {
   label: string
-  before: string
+  /** Leave out when there is no meaningful starting point, such as a scale figure. */
+  before?: string
   after: string
   /** Short summary of the change, shown once the scene settles. */
   delta?: string

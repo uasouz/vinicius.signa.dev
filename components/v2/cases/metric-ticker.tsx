@@ -35,7 +35,12 @@ export default function MetricTicker({ metric, reading, settled }: MetricTickerP
       </p>
       <p className="font-mono text-xs text-alt-muted flex flex-wrap items-center gap-x-2 gap-y-1">
         <span>
-          {metric.before} <span className="text-alt-accent">→</span> {metric.after}
+          {metric.before && (
+            <>
+              {metric.before} <span className="text-alt-accent">→</span>{' '}
+            </>
+          )}
+          {metric.after}
         </span>
         {metric.delta && (
           <span

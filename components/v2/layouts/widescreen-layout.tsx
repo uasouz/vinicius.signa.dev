@@ -151,7 +151,7 @@ export default function WidescreenLayout({
                       <p className={`font-medium text-sm ${selectedCase === item.id ? 'text-alt-accent' : 'text-alt-light'}`}>
                         {item.company}
                       </p>
-                      <p className="text-alt-muted text-xs mt-0.5">{item.metric.label}: {item.metric.before} → {item.metric.after}</p>
+                      <p className="text-alt-muted text-xs mt-0.5">{item.metric.label}: {item.metric.before ? `${item.metric.before} → ` : ''}{item.metric.after}</p>
                       <p className="text-alt-muted/70 text-xs mt-1 font-mono">{item.period}</p>
                     </button>
                   ))}
@@ -160,14 +160,14 @@ export default function WidescreenLayout({
             </div>
 
             {/* Middle panel - The story */}
-            <div className="w-[30%] min-w-[340px] h-full overflow-y-auto border-r border-alt-border px-8 py-6">
+            <div className="w-[26%] min-w-[320px] h-full overflow-y-auto border-r border-alt-border px-8 py-6">
               <CaseHeader study={study} />
               <CaseBeats study={study} className="mt-6" />
             </div>
 
             {/* Right panel - The scene */}
             <div className="flex-1 h-full overflow-y-auto px-8 py-6 flex flex-col justify-center">
-              <div className="w-full max-w-[620px] mx-auto">
+              <div className="w-full max-w-[820px] mx-auto">
                 <CaseScene key={study.id} study={study} />
               </div>
             </div>

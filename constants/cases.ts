@@ -51,7 +51,6 @@ export const CASES: readonly CaseStudy[] = [
     summary: 'Go and Node.js services handle millions of requests a day for a scheduling system with more than 200,000 weekly users.',
     metric: {
       label: 'Weekly users',
-      before: '0',
       after: '200k+',
     },
     beats: {
@@ -61,7 +60,7 @@ export const CASES: readonly CaseStudy[] = [
     },
     scene: 'scale-out',
     diagramLabel:
-      'Diagram of user traffic streaming into a services layer. Weekly users climb from zero to more than 200,000 while the services scale out across two clouds, with Grafana and Loki observability and ISO-27001 and LGPD/GDPR compliance.',
+      'Diagram of user traffic streaming into a services layer. The weekly user count climbs past 200,000 while the services scale out across two clouds, with Grafana and Loki observability and ISO-27001 and LGPD/GDPR compliance.',
   },
   {
     id: 'ai-arc',

@@ -114,6 +114,9 @@ export default function PlatformLayerScene({ study }: SceneProps) {
             strokeDasharray="5 4"
             opacity={0.7 * ramp(at('shrink'), 0, 0.5)}
           />
+          <SvgText x={colCenter(col)} y={(TOP_BEFORE + TOP_AFTER) / 2 + 6} tone="good" opacity={ramp(at('shrink'), 0.5, 1)}>
+            −{SLOW_WEEKS - FAST_WEEKS} weeks
+          </SvgText>
           <rect
             x={COL_X[col]}
             y={top}
