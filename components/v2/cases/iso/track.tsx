@@ -37,10 +37,12 @@ interface MarbleProps {
   opacity?: number
   /** Height of the surface under the marble that its shadow falls on. */
   ground?: number
+  /** False when the ground point under the marble is covered by a solid, so the shadow would paint on its faces. */
+  shadow?: boolean
 }
 
 /** A glossy marble: radial gradient, white highlight, soft glow, ground shadow. */
-export function Marble({ at, tone, trail = [], r = 7, opacity = 1, ground = 0 }: MarbleProps) {
+export function Marble({ at, tone, trail = [], r = 7, opacity = 1, ground = 0, shadow = true }: MarbleProps) {
   const iso = useIso()
   if (opacity <= 0) return null
   const [x, y, z] = at
@@ -49,7 +51,7 @@ export function Marble({ at, tone, trail = [], r = 7, opacity = 1, ground = 0 }:
   const color = TONES[tone]
   return (
     <g opacity={opacity}>
-      <ellipse cx={gx + 2} cy={gy + 1} rx={r} ry={r * 0.45} fill={INK} opacity={0.45} />
+      {shadow && <ellipse cx={gx + 2} cy={gy + 1} rx={r} ry={r * 0.45} fill={INK} opacity={0.45} />}
       {trail.map(([tx, ty, tz], i) => {
         const [cx, cy] = iso.at(tx, ty, tz)
         return <circle key={i} cx={cx} cy={cy} r={r * (0.85 - i * 0.14)} fill={color} opacity={0.32 - i * 0.06} />

@@ -1,11 +1,13 @@
 import { SceneKey } from '../../../types/case'
 import { SceneComponent } from './scene-props'
+import CaronsaleVoiceScene from './scenes/caronsale-voice'
+import IarojusRagScene from './scenes/iarojus-rag'
 import IdwallEibScene from './scenes/idwall-eib'
 import IdwallPlatformScene from './scenes/idwall-platform'
+import MatricesEnvsScene from './scenes/matrices-envs'
 import NucashKotlinScene from './scenes/nucash-kotlin'
 import NucashMicroservicesScene from './scenes/nucash-microservices'
 import NucashSearchScene from './scenes/nucash-search'
-import PendingScene from './scenes/pending-scene'
 import SasiAlertsScene from './scenes/sasi-alerts'
 import SasiAwsOrgScene from './scenes/sasi-aws-org'
 import SasiSchedulingScene from './scenes/sasi-scheduling'
@@ -22,7 +24,7 @@ export const SCENES: Record<SceneKey, SceneComponent> = {
   'sasi-alerts': SasiAlertsScene,
   'idwall-platform': IdwallPlatformScene,
   'idwall-eib': IdwallEibScene,
-  'iarojus-rag': PendingScene,
-  'matrices-envs': PendingScene,
-  'caronsale-voice': PendingScene,
+  'iarojus-rag': IarojusRagScene,
+  'matrices-envs': MatricesEnvsScene,
+  'caronsale-voice': CaronsaleVoiceScene,
 }
