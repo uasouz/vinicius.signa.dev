@@ -1,7 +1,7 @@
 import { clamp, easeInOut, easeOut, lerp, ramp } from '../motion'
-import { Callout, HandNote } from '../iso/callout'
-import { INK, TONES, shade } from '../iso/palette'
-import { Vec2, Vec3, ellipseRadii, plateOrigin } from '../iso/projection'
+import { Callout, HandNote, MonoLabel } from '../iso/callout'
+import { INK, TONES, Tone, shade } from '../iso/palette'
+import { Vec2, Vec3, plateOrigin } from '../iso/projection'
 import IsoScene, { useIso } from '../iso/scene'
 import { IsoBox, IsoCylinder, IsoQuad, IsoSlab, Plate, Shadow } from '../iso/shapes'
 import { Marble, MarbleOnTrack, Route, Track } from '../iso/track'
@@ -10,336 +10,368 @@ import { SceneProps } from '../scene-props'
 import { useSceneLoop } from '../use-scene-loop'
 
 const TIMELINE = defineTimeline([
-  { id: 'flow', caption: 'Live events stream past the rules engine.', ms: 2600 },
-  { id: 'match', caption: 'One event matches a rule, and the engine lights up.', ms: 1400 },
-  { id: 'alert', caption: 'Alerts fan out to devices and channels at once.', ms: 2200 },
-  { id: 'again', caption: 'Another match alerts just as fast.', ms: 3200 },
-  { id: 'calm', caption: 'Ordinary events pass straight through.', ms: 2600 },
+  { id: 'assemble', caption: 'The backend sends UI schema, and each app builds its screen from it.', ms: 2400 },
+  { id: 'collect', caption: 'The apps collect data and send it in real time.', ms: 2000 },
+  { id: 'offline', caption: 'The connection drops. Each phone keeps collecting and stores it locally.', ms: 3000 },
+  { id: 'sync', caption: 'Back online, every phone syncs its stack in one burst.', ms: 2000 },
+  { id: 'route', caption: 'The backend routes each message to monitoring, data processing and webhooks.', ms: 3000 },
+  { id: 'push', caption: 'Push notifications go back to the phones.', ms: 2200 },
+  { id: 'reset', caption: 'Rewind.', ms: 1200 },
 ] as const)
 type Step = (typeof TIMELINE.steps)[number]['id']
 const START = Object.fromEntries(TIMELINE.steps.map((s) => [s.id, s.start / 1000])) as Record<Step, number>
-const END = Object.fromEntries(TIMELINE.steps.map((s) => [s.id, s.end / 1000])) as Record<Step, number>
 
-const SIZE: Vec2 = [640, 450]
-const UNIT = 27
-const PLATE_SIZE = { w: 13.4, d: 8.0 }
-const ORIGIN = plateOrigin(SIZE[0], PLATE_SIZE, UNIT, 112)
+const SIZE: Vec2 = [640, 420]
+const UNIT = 23
+const PLATE_SIZE = { w: 13, d: 9 }
+const ORIGIN = plateOrigin(SIZE[0], PLATE_SIZE, UNIT, 128)
 
-const LANE_Y = 2.3
-const SOURCE = { x: 0.4, y: 1.5, w: 1.5, d: 1.6, h: 1.3 }
-const STREAM: Route = [[SOURCE.x + SOURCE.w, LANE_Y], [PLATE_SIZE.w - 0.15, LANE_Y]]
-const GATE_X = 6.2
-const PILLAR = { x: 5.5, w: 1.4, d: 0.42, h: 1.55 }
-const BACK_PILLAR = { ...PILLAR, y: LANE_Y - 1.05 }
-const FRONT_PILLAR = { ...PILLAR, y: LANE_Y + 0.63 }
-const LINTEL = { x: 5.4, y: LANE_Y - 1.15, z: PILLAR.h, w: 1.6, d: 2.3, h: 0.62 }
-const ALERT_FROM: Vec3 = [GATE_X, LANE_Y, LINTEL.z + LINTEL.h + 0.15]
+const PHONE_Y = [1.6, 4.5, 7.4]
+const PHONE = { x: 0.9, w: 0.32, d: 1.3, h: 2.1 }
+const SCREEN_X = PHONE.x + PHONE.w
+const STACK_X = 2.1
+const STACK_DY = 0.25
+const STACK_STEP = 0.5
+const BACKEND = { x: 5.6, y: 3.5, w: 2.0, d: 2.0, h: 1.9 }
+const BACKEND_TOP: Vec3 = [BACKEND.x + BACKEND.w / 2, BACKEND.y + BACKEND.d / 2, BACKEND.h + 0.15]
+const RAIL_X = 8.9
+
+interface Destination {
+  name: 'monitoring' | 'processing' | 'webhooks'
+  y: number
+}
+const DESTS: Destination[] = [
+  { name: 'monitoring', y: 1.5 },
+  { name: 'processing', y: 4.5 },
+  { name: 'webhooks', y: 7.4 },
+]
+const DEST_X = 10.3
+const destRoute = (d: number): Route => [[BACKEND.x + BACKEND.w - 0.3, BACKEND_TOP[1]], [RAIL_X, BACKEND_TOP[1]], [RAIL_X, DESTS[d].y], [DEST_X + 0.3, DESTS[d].y]]
+
+/** Screen tiles each phone builds from the UI schema: header, card, button. */
+const TILES: { z: number; h: number; tone: Tone }[] = [
+  { z: 1.5, h: 0.3, tone: 'sky' },
+  { z: 0.85, h: 0.5, tone: 'lavender' },
+  { z: 0.35, h: 0.3, tone: 'teal' },
+]
 
 /*
- * The stream is periodic: one ordinary event every SPACING_S seconds, a whole
- * number of them per loop, so the stream has no seam at the wrap. Two matching
- * events are timed to cross the gate during 'match' and 'again'; ordinary
- * events that would crowd them at the gate are dropped.
+ * Everything moves on a script built at module load from the step boundaries.
+ * A message is either sent live along the link, or kept in the phone's local
+ * stack while offline and synced later. All of it reaches a destination before
+ * 'push', so the loop ends as empty as it starts.
  */
-const LOOP = TIMELINE.total / 1000
-const SPACING_S = 0.6
-const TRAVEL_S = 4.4
-const GATE_P = (GATE_X - STREAM[0][0]) / (STREAM[1][0] - STREAM[0][0])
-const GATE_AT = GATE_P * TRAVEL_S
-const MATCHES = [START.match + 0.8, START.again + 0.9]
-const FAN_DELAY = 0.2
-const FLY_S = 0.85
-const wrapped = (n: number) => ((n % LOOP) + LOOP) % LOOP
+const TILE_FLY_S = 0.7
+const LINK_FLY_S = 0.9
+const STACK_DROP_S = 0.35
+const ROUTE_S = 1.0
+const PUSH_FLY_S = 0.8
+const OFFLINE_PER_PHONE = 4
 
-interface StreamEvent {
-  emit: number
-  match: boolean
+interface Msg {
+  id: number
+  phone: number
+  born: number
+  /** Kept locally: its place in the phone's stack. Null for a message sent live. */
+  slot: number | null
+  /** Leaves the phone (live) or the stack (synced) along the link. */
+  leave: number
+  arrive: number
+  route: number
+  dest: number
 }
 
-const EVENTS: StreamEvent[] = [
-  ...Array.from({ length: Math.round(LOOP / SPACING_S) }, (_, k) => ({ emit: k * SPACING_S, match: false })).filter(
-    (e) => MATCHES.every((m) => Math.abs(wrapped(e.emit + GATE_AT - m + LOOP / 2) - LOOP / 2) > 0.4),
-  ),
-  ...MATCHES.map((m) => ({ emit: wrapped(m - GATE_AT), match: true })),
-]
-
-type ReceiverKind = 'phone' | 'laptop' | 'chat' | 'beacon'
-interface Receiver {
-  kind: ReceiverKind
-  /** Base centre on the plate. */
-  at: Vec2
-  /** Height of the point alerts land on. */
-  top: number
+function script(): Msg[] {
+  const msgs: Omit<Msg, 'id' | 'route' | 'dest'>[] = []
+  PHONE_Y.forEach((_, phone) => {
+    for (let k = 0; k < 2; k++) {
+      const born = START.collect + 0.05 + phone * 0.15 + k * 0.5
+      msgs.push({ phone, born, slot: null, leave: born + 0.15, arrive: born + 0.15 + LINK_FLY_S })
+    }
+    for (let k = 0; k < OFFLINE_PER_PHONE; k++) {
+      const leave = START.sync + 0.2 + (OFFLINE_PER_PHONE - 1 - k) * 0.18 + phone * 0.1
+      msgs.push({ phone, born: START.offline + 0.3 + phone * 0.15 + k * 0.6, slot: k, leave, arrive: leave + LINK_FLY_S })
+    }
+  })
+  let synced = 0
+  return msgs
+    .sort((a, b) => a.arrive - b.arrive)
+    .map((m, id) => ({
+      ...m,
+      id,
+      dest: id % DESTS.length,
+      route: m.slot === null ? m.arrive + 0.15 : START.route + 0.1 + synced++ * 0.15,
+    }))
 }
-const RECEIVERS: Receiver[] = [
-  { kind: 'phone', at: [3.4, 5.5], top: 1.35 },
-  { kind: 'laptop', at: [6.2, 6.5], top: 1.1 },
-  { kind: 'chat', at: [8.9, 6.1], top: 1.05 },
-  { kind: 'beacon', at: [11.5, 5.2], top: 0.95 },
-]
-const landTime = (m: number, r: number) => m + FAN_DELAY + r * 0.06 + FLY_S
+const MSGS = script()
+const SYNCED = MSGS.filter((m) => m.slot !== null)
+
+/** A point along the arc from a to b, lifted by `lift` at the middle. */
+function arc(a: Vec3, b: Vec3, p: number, lift = 1.4): Vec3 {
+  const q = clamp(p)
+  return [lerp(a[0], b[0], q), lerp(a[1], b[1], q), lerp(a[2], b[2], q) + lift * Math.sin(Math.PI * q)]
+}
+const antenna = (phone: number): Vec3 => [PHONE.x + PHONE.w / 2, PHONE_Y[phone], PHONE.h + 0.2]
+const screenAt = (phone: number, z: number): Vec3 => [SCREEN_X + 0.05, PHONE_Y[phone], z]
+const stackAt = (phone: number, slot: number): Vec3 => [STACK_X, PHONE_Y[phone] + STACK_DY, 0.42 + slot * STACK_STEP]
+/** Synced messages wait in a ring over the backend until it routes them. */
+const poolAt = (rank: number): Vec3 => {
+  const a = (rank / SYNCED.length) * Math.PI * 2
+  return [BACKEND_TOP[0] + 0.75 * Math.cos(a), BACKEND_TOP[1] + 0.75 * Math.sin(a), BACKEND_TOP[2] + 0.35]
+}
 
 function derive(frame: Frame<Step>) {
+  const at = frame.at
   const t = frame.elapsed / 1000
-  const sinceMatch = MATCHES.map((m) => t - m)
-  // The engine stays lit from the first match to the end of 'alert', so the still frame shows it.
-  const holdUntil = [END.alert, MATCHES[1] + 1.6]
-  const gate = Math.max(
-    0,
-    ...MATCHES.map((m, i) => (t >= m ? 1 - ramp(t, holdUntil[i], holdUntil[i] + 0.5) : 0)),
-  )
-  const badges = RECEIVERS.map((_, r) => (t >= landTime(MATCHES[0], r) ? 1 - easeInOut(ramp(frame.at('calm'), 0.25, 0.75)) : 0))
-  const rings = RECEIVERS.map((_, r) => Math.max(0, ...MATCHES.map((m) => {
-    const k = (t - landTime(m, r)) / 0.7
-    return k >= 0 && k < 1 ? 1 - k : 0
-  })))
-  return { t, sinceMatch, gate, badges, rings }
+  const env = 1 - easeInOut(ramp(at('reset'), 0, 0.7))
+  const broken = easeInOut(ramp(at('offline'), 0, 0.12)) * (1 - easeInOut(ramp(at('sync'), 0, 0.15)))
+  const tiles = PHONE_Y.map((_, phone) => TILES.map((_, j) => ramp(t, tileStart(phone, j) + TILE_FLY_S, tileStart(phone, j) + TILE_FLY_S + 0.12) * env))
+  const banner = PHONE_Y.map((_, phone) => ramp(t, pushStart(phone) + PUSH_FLY_S, pushStart(phone) + PUSH_FLY_S + 0.15) * env)
+  return {
+    t,
+    step: frame.step.id,
+    env,
+    broken,
+    tiles,
+    banner,
+    offlineNote: ramp(at('offline'), 0.15, 0.3) * (1 - ramp(at('sync'), 0.7, 1)),
+    pushNote: ramp(at('push'), 0.1, 0.3) * env,
+  }
 }
 type State = ReturnType<typeof derive>
+const tileStart = (phone: number, j: number) => 0.2 + phone * 0.35 + j * 0.18
+const pushStart = (phone: number) => START.push + 0.1 + phone * 0.15
 
 export default function SasiAlertsScene({ study }: SceneProps) {
-  const { ref, frame } = useSceneLoop(TIMELINE, 'alert')
+  const { ref, frame } = useSceneLoop(TIMELINE, 'push')
   const s = derive(frame)
   return (
     <IsoScene study={study} frame={frame} loopRef={ref} size={SIZE} unit={UNIT} origin={ORIGIN}>
-      <Plate {...PLATE_SIZE} caption="ALERT PATH" />
-      <Shadow {...SOURCE} />
-      <Shadow {...LINTEL} z={0} h={LINTEL.z + LINTEL.h} />
-      {RECEIVERS.map((r) => (
-        <Shadow key={r.kind} x={r.at[0] - 0.5} y={r.at[1] - 0.4} w={1} d={0.8} h={r.top} opacity={0.35} />
+      <Plate {...PLATE_SIZE} caption="OFFLINE SYNC" />
+      {PHONE_Y.map((y) => (
+        <Shadow key={y} x={PHONE.x} y={y - PHONE.d / 2} w={PHONE.w} d={PHONE.d} h={PHONE.h} />
+      ))}
+      <Shadow {...BACKEND} />
+      {DESTS.map((d) => (
+        <Shadow key={d.name} x={DEST_X} y={d.y - 0.7} w={1.4} d={1.4} h={1.1} opacity={0.35} />
       ))}
 
-      <Track route={STREAM} />
-      <IsoBox {...SOURCE} color={TONES.sky} />
-      <SourceVents />
-      <IsoBox {...BACK_PILLAR} color={TONES.amber} />
-      <Scanner s={s} />
-      <StreamMarbles t={s.t} />
-      <IsoBox {...FRONT_PILLAR} color={TONES.amber} />
-      <Lintel s={s} />
+      {DESTS.map((_, d) => (
+        <Track key={d} route={destRoute(d)} />
+      ))}
+      <RoutedMarbles s={s} />
 
-      <Phone r={0} s={s} />
-      <Laptop r={1} s={s} />
-      <Chat r={2} s={s} />
-      <Beacon r={3} s={s} />
-      <AlertMarbles t={s.t} />
-      <Badges s={s} />
+      {PHONE_Y.map((_, phone) => (
+        <PhoneUnit key={phone} phone={phone} s={s} />
+      ))}
+      <Backend s={s} />
+      {DESTS.map((d, i) => (
+        <DestinationUnit key={d.name} d={i} s={s} />
+      ))}
 
-      <MatchNote s={s} />
-      <Callout anchor={[SOURCE.x + 0.75, SOURCE.y, SOURCE.h]} dx={-18} dy={-46} title="event stream" sub="live events" ink="ice" />
-      <Callout anchor={[LINTEL.x + LINTEL.w, LINTEL.y + 0.5, LINTEL.z + LINTEL.h]} dx={36} dy={-46} title="rules engine" sub="checks every event" />
-      <Callout anchor={[RECEIVERS[3].at[0], RECEIVERS[3].at[1] + 0.35, 0.3]} dx={-24} dy={54} title="devices and channels" sub="alerted at once" ink="ice" />
+      {PHONE_Y.map((_, phone) => (
+        <Link key={phone} phone={phone} broken={s.broken} />
+      ))}
+      <AirMarbles s={s} />
+
+      <Readout />
+      <Callout anchor={screenAt(1, 1.1)} dx={-34} dy={-30} title="UI schema" sub="backend-driven UI" ink="ice" opacity={ramp(s.tiles[1][0], 0, 1)} />
+      <Callout anchor={[BACKEND.x + 1.6, BACKEND.y + 0.3, BACKEND.h]} dx={40} dy={-66} title="backend" sub="routes every message" />
+      <Callout anchor={stackAt(0, 2)} dx={36} dy={-60} title="offline first" sub="stored on the phone" ink="ice" opacity={s.offlineNote} />
+      <Callout anchor={screenAt(0, 1.5)} dx={50} dy={-48} title="push notifications" ink="ice" opacity={s.pushNote} />
+      <Callout anchor={[DEST_X + 0.7, DESTS[0].y - 0.3, 1.2]} dx={26} dy={-40} title="monitoring" ink="ice" />
+      <Callout anchor={[DEST_X + 1.4, DESTS[1].y, 0.6]} dx={30} dy={-6} title="data processing" ink="ice" />
+      <Callout anchor={[DEST_X + 1.0, DESTS[2].y + 0.7, 0.3]} dx={30} dy={46} title="webhooks (per tenant)" ink="ice" />
     </IsoScene>
   )
 }
 
-function StreamMarbles({ t }: { t: number }) {
-  return (
-    <g>
-      {EVENTS.map((e) => {
-        const age = wrapped(t - e.emit)
-        if (age >= TRAVEL_S) return null
-        const p = age / TRAVEL_S
-        const tone = e.match && age >= GATE_AT ? 'coral' : 'sky'
-        const opacity = ramp(p, 0, 0.04) * (1 - ramp(p, 0.93, 1))
-        return <MarbleOnTrack key={e.emit} route={STREAM} p={p} tone={tone} trail={e.match && age >= GATE_AT ? 0.025 : 0} opacity={opacity} />
-      })}
-    </g>
-  )
-}
-
-/** A light curtain across the lane under the arch: faint ice while idle, coral on a match. */
-function Scanner({ s }: { s: State }) {
+/** One phone: its body, a screen built from schema tiles, a push banner, and its local stack. */
+function PhoneUnit({ phone, s }: { phone: number; s: State }) {
+  const y = PHONE_Y[phone] - PHONE.d / 2
+  const stacked = MSGS.filter((m) => m.phone === phone && m.slot !== null && s.t >= m.born + STACK_DROP_S && s.t < m.leave)
+  const ring = ramp(s.t, pushStart(phone) + PUSH_FLY_S, pushStart(phone) + PUSH_FLY_S + 0.7)
   const iso = useIso()
-  const near = Math.max(
-    0,
-    ...EVENTS.map((e) => {
-      const d = Math.abs(wrapped(s.t - e.emit) - GATE_AT)
-      return d < 0.2 ? 1 - d / 0.2 : 0
-    }),
-  )
-  const hit = Math.max(0, ...s.sinceMatch.map((d) => (d >= 0 && d < 0.9 ? 1 - d / 0.9 : 0)))
-  const [x1, y1] = iso.at(GATE_X, BACK_PILLAR.y + BACK_PILLAR.d, PILLAR.h)
-  const [x2, y2] = iso.at(GATE_X, FRONT_PILLAR.y, PILLAR.h)
+  const [rx, ry] = iso.at(SCREEN_X, PHONE_Y[phone], PHONE.h / 2)
   return (
     <g>
-      <IsoQuad
-        face="right"
-        x={GATE_X}
-        y={BACK_PILLAR.y + BACK_PILLAR.d}
-        z={0}
-        d={FRONT_PILLAR.y - BACK_PILLAR.y - BACK_PILLAR.d}
-        h={PILLAR.h}
-        fill={hit > 0 ? TONES.coral : '#d6e4ff'}
-        opacity={0.08 + 0.12 * near + 0.35 * hit}
-      />
-      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={hit > 0 ? TONES.coral : '#d6e4ff'} strokeWidth={2} opacity={0.5 + 0.5 * Math.max(near, hit)} />
-    </g>
-  )
-}
-
-/** The arch's top beam, with the rule list on its front face; the matched rule lights coral. */
-function Lintel({ s }: { s: State }) {
-  const iso = useIso()
-  const face = LINTEL.y + LINTEL.d
-  const [gx, gy] = iso.at(GATE_X, LANE_Y + 0.3, LINTEL.z + LINTEL.h)
-  return (
-    <g>
-      {s.gate > 0 && <ellipse cx={gx} cy={gy} rx={40} ry={20} fill={TONES.amber} opacity={0.45 * s.gate} filter={iso.ref('glow')} />}
-      <IsoSlab {...LINTEL} color={s.gate > 0 ? shade(TONES.amber, 0.3 * s.gate) : TONES.amber} grooves={0} />
-      <IsoQuad face="left" x={LINTEL.x + 0.15} y={face} z={LINTEL.z + 0.1} w={LINTEL.w - 0.3} h={LINTEL.h - 0.2} fill="#3a2a05" stroke={INK} strokeWidth={0.6} />
-      {[0.42, 0.27, 0.12].map((z, i) => (
-        <IsoQuad
-          key={z}
-          face="left"
-          x={LINTEL.x + 0.27}
-          y={face}
-          z={LINTEL.z + z}
-          w={[0.9, 1.1, 0.7][i]}
-          h={0.07}
-          fill={i === 1 && s.gate > 0 ? TONES.coral : '#c9a54a'}
-          opacity={i === 1 && s.gate > 0 ? 0.4 + 0.6 * s.gate : 0.7}
-        />
+      <IsoBox x={PHONE.x} y={y} w={PHONE.w} d={PHONE.d} h={PHONE.h} color={TONES.sky} />
+      <IsoQuad face="right" x={SCREEN_X} y={y + 0.1} z={0.15} d={PHONE.d - 0.2} h={PHONE.h - 0.3} fill="#0b2545" stroke={INK} strokeWidth={0.6} />
+      {TILES.map((tile, j) =>
+        s.tiles[phone][j] > 0 ? (
+          <IsoQuad key={j} face="right" x={SCREEN_X} y={y + 0.2} z={tile.z} d={PHONE.d - 0.4} h={tile.h} fill={TONES[tile.tone]} opacity={0.85 * s.tiles[phone][j]} />
+        ) : null,
+      )}
+      {s.banner[phone] > 0 && (
+        <IsoQuad face="right" x={SCREEN_X} y={y + 0.15} z={PHONE.h - 0.42} d={PHONE.d - 0.3} h={0.2} fill={TONES.amber} opacity={s.banner[phone]} />
+      )}
+      {ring > 0 && ring < 1 && <ellipse cx={rx} cy={ry} rx={14 + 22 * ring} ry={(14 + 22 * ring) * 0.6} fill="none" stroke={TONES.amber} strokeWidth={1.6} opacity={1 - ring} />}
+      <IsoCylinder x={STACK_X} y={PHONE_Y[phone] + STACK_DY} r={0.32} h={0.12} color={TONES.slate} opacity={0.4 + 0.6 * clamp(stacked.length)} />
+      {stacked.map((m) => (
+        <Marble key={m.id} at={stackAt(phone, m.slot ?? 0)} tone="sky" r={6} shadow={false} />
       ))}
     </g>
   )
 }
 
-function alertAt(r: number, p: number): Vec3 {
-  const q = clamp(p)
-  const { at, top } = RECEIVERS[r]
-  return [lerp(ALERT_FROM[0], at[0], q), lerp(ALERT_FROM[1], at[1], q), lerp(ALERT_FROM[2], top + 0.2, q) + 1.6 * Math.sin(Math.PI * q)]
-}
-
-function AlertMarbles({ t }: { t: number }) {
+function Backend({ s }: { s: State }) {
+  const iso = useIso()
+  const busy = backendBusy(s.t)
+  const [cx, cy] = iso.at(...BACKEND_TOP)
+  const face = BACKEND.y + BACKEND.d
   return (
     <g>
-      {MATCHES.flatMap((m, mi) =>
-        RECEIVERS.map((_, r) => {
-          const p = (t - (m + FAN_DELAY + r * 0.06)) / FLY_S
-          if (p <= 0 || p >= 1) return null
-          const q = easeOut(p)
-          return <Marble key={`${mi}-${r}`} at={alertAt(r, q)} trail={[0.06, 0.12, 0.18].map((d) => alertAt(r, q - d))} tone="coral" r={6} />
-        }),
+      {busy > 0 && <ellipse cx={cx} cy={cy} rx={44} ry={22} fill={TONES.amber} opacity={0.4 * busy} filter={iso.ref('glow')} />}
+      <IsoSlab {...BACKEND} color={TONES.amber} grooves={3} />
+      {[0, 1, 2, 3].map((i) => (
+        <IsoQuad key={i} face="left" x={BACKEND.x + 0.3 + i * 0.4} y={face} z={0.3} w={0.22} h={BACKEND.h - 0.6} fill={shade(TONES.amber, -0.55)} opacity={0.75} />
+      ))}
+    </g>
+  )
+}
+
+/** The backend glows while messages are arriving or leaving it. */
+function backendBusy(t: number) {
+  return MSGS.some((m) => t >= m.arrive - 0.1 && t < m.route + 0.3) ? 1 : 0
+}
+
+function DestinationUnit({ d, s }: { d: number; s: State }) {
+  const iso = useIso()
+  const y = DESTS[d].y - 0.7
+  const hit = Math.max(0, ...MSGS.filter((m) => m.dest === d).map((m) => {
+    const k = (s.t - m.route - ROUTE_S) / 0.5
+    return k >= 0 && k < 1 ? 1 - k : 0
+  }))
+  const [cx, cy] = iso.at(DEST_X + 0.7, DESTS[d].y, 1.1)
+  const glow = hit > 0 && <ellipse cx={cx} cy={cy} rx={10 + 14 * (1 - hit)} ry={(10 + 14 * (1 - hit)) * 0.55} fill="none" stroke={TONES.teal} strokeWidth={1.5} opacity={hit} />
+  const color = hit > 0 ? shade(TONES.lavender, 0.4 * hit) : TONES.lavender
+  if (DESTS[d].name === 'monitoring') {
+    const face = y + 1.4
+    const pts = [0.2, 0.55, 0.35, 0.75, 0.5].map((v, i) => iso.at(DEST_X + 0.2 + i * 0.25, face, 0.35 + v * 0.6).join(',')).join(' ')
+    return (
+      <g>
+        <IsoBox x={DEST_X} y={y} w={1.4} d={1.4} h={1.2} color={color} />
+        <IsoQuad face="left" x={DEST_X + 0.12} y={face} z={0.2} w={1.16} h={0.9} fill="#0b2545" stroke={INK} strokeWidth={0.6} />
+        <polyline points={pts} fill="none" stroke={TONES.teal} strokeWidth={1.6} strokeLinejoin="round" />
+        {glow}
+      </g>
+    )
+  }
+  if (DESTS[d].name === 'processing') {
+    return (
+      <g>
+        <IsoSlab x={DEST_X} y={y} w={1.4} d={1.4} h={1.0} color={color} grooves={3} />
+        {glow}
+      </g>
+    )
+  }
+  return (
+    <g>
+      {[0, 1, 2].map((i) => (
+        <IsoSlab key={i} x={DEST_X} y={y + i * 0.5} w={1.4} d={0.38} h={0.22} color={hit > 0 ? shade(TONES.slate, 0.4 * hit) : TONES.slate} grooves={0} />
+      ))}
+      {glow}
+    </g>
+  )
+}
+
+/** The phone's connection: a beam to the backend that breaks while offline. */
+function Link({ phone, broken }: { phone: number; broken: number }) {
+  const iso = useIso()
+  const from = antenna(phone)
+  const half = (a: number, b: number) =>
+    iso.path(Array.from({ length: 13 }, (_, i) => arc(from, BACKEND_TOP, lerp(a, b, i / 12))))
+  const gap = 0.09 * broken
+  const [mx, my] = iso.at(...arc(from, BACKEND_TOP, 0.5))
+  const color = broken > 0.5 ? TONES.coral : TONES.sky
+  return (
+    <g fill="none" strokeLinecap="round">
+      <path d={half(0, 0.5 - gap)} stroke={color} strokeWidth={1.6} strokeDasharray={broken > 0 ? '5 4' : undefined} opacity={0.75 - 0.25 * broken} />
+      <path d={half(0.5 + gap, 1)} stroke={color} strokeWidth={1.6} strokeDasharray={broken > 0 ? '5 4' : undefined} opacity={0.75 - 0.25 * broken} />
+      {broken > 0 && (
+        <path d={`M${mx - 4},${my - 4} L${mx + 4},${my + 4} M${mx + 4},${my - 4} L${mx - 4},${my + 4}`} stroke={TONES.coral} strokeWidth={2} opacity={broken} />
       )}
     </g>
   )
 }
 
-/** Notification dots on each receiver, plus a ring each time an alert lands. */
-function Badges({ s }: { s: State }) {
+/** Schema tiles flying out, data flying in, offline data dropping to its stack, and push rings flying back. */
+function AirMarbles({ s }: { s: State }) {
   const iso = useIso()
-  return (
-    <g>
-      {RECEIVERS.map(({ kind, at, top }, r) => {
-        const [cx, cy] = iso.at(at[0], at[1], top)
-        const [rx, ry] = ellipseRadii(0.45 + 0.6 * (1 - s.rings[r]), iso.unit)
-        return (
-          <g key={kind}>
-            {s.rings[r] > 0 && <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke={TONES.coral} strokeWidth={1.6} opacity={s.rings[r]} />}
-            {s.badges[r] > 0 && (
-              <g opacity={s.badges[r]}>
-                <circle cx={cx + 9} cy={cy - 12} r={5} fill={TONES.coral} stroke={INK} strokeWidth={1} />
-                <circle cx={cx + 9} cy={cy - 12} r={1.6} fill="#ffffff" />
-              </g>
-            )}
-          </g>
-        )
-      })}
-    </g>
+  const t = s.t
+  const tiles = PHONE_Y.flatMap((_, phone) =>
+    TILES.map((tile, j) => {
+      const p = (t - tileStart(phone, j)) / TILE_FLY_S
+      if (p <= 0 || p >= 1) return null
+      const [x, y, z] = arc(BACKEND_TOP, screenAt(phone, tile.z + tile.h / 2), easeInOut(p), 1.6)
+      return <IsoBox key={`${phone}-${j}`} x={x - 0.22} y={y - 0.22} z={z - 0.06} w={0.44} d={0.44} h={0.12} color={TONES[tile.tone]} />
+    }),
   )
-}
-
-function screenFill(s: State, r: number) {
-  return s.rings[r] > 0 || s.badges[r] > 0 ? shade(TONES.coral, -0.35 + 0.35 * Math.max(s.rings[r], 0.3)) : '#0b2545'
-}
-
-function Phone({ r, s }: { r: number; s: State }) {
-  const [x, y] = RECEIVERS[r].at
-  const body = { x: x - 0.35, y: y - 0.16, w: 0.7, d: 0.32, h: RECEIVERS[r].top }
-  return (
-    <g>
-      <IsoBox {...body} color={TONES.slate} />
-      <IsoQuad face="left" x={body.x + 0.08} y={body.y + body.d} z={0.16} w={body.w - 0.16} h={body.h - 0.32} fill={screenFill(s, r)} stroke={INK} strokeWidth={0.6} />
-      <IsoQuad face="left" x={body.x + 0.25} y={body.y + body.d} z={body.h - 0.11} w={body.w - 0.5} h={0.05} fill={INK} opacity={0.7} />
-    </g>
-  )
-}
-
-function Laptop({ r, s }: { r: number; s: State }) {
-  const [x, y] = RECEIVERS[r].at
-  const base = { x: x - 0.8, y: y - 0.45, w: 1.6, d: 1.05, h: 0.1 }
-  const lid = { x: base.x, y: base.y, z: base.h, w: base.w, d: 0.08, h: RECEIVERS[r].top - base.h }
-  return (
-    <g>
-      <IsoBox {...base} color={TONES.slate} />
-      <IsoBox {...lid} color={TONES.slate} />
-      <IsoQuad face="left" x={lid.x + 0.08} y={lid.y + lid.d} z={lid.z + 0.08} w={lid.w - 0.16} h={lid.h - 0.16} fill={screenFill(s, r)} stroke={INK} strokeWidth={0.6} />
-    </g>
-  )
-}
-
-/** A channel: a block with a speech bubble over it. */
-function Chat({ r, s }: { r: number; s: State }) {
-  const iso = useIso()
-  const [x, y] = RECEIVERS[r].at
-  const body = { x: x - 0.55, y: y - 0.55, w: 1.1, d: 1.1, h: RECEIVERS[r].top - 0.15 }
-  const [bx, by] = iso.at(x - 0.15, y + 0.15, body.h + 0.95)
-  const lit = s.rings[r] > 0 || s.badges[r] > 0
-  return (
-    <g>
-      <IsoBox {...body} color={TONES.lavender} />
-      <g transform={`translate(${bx.toFixed(1)} ${by.toFixed(1)})`}>
-        <path d="M-15,-9 h30 a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-18 l-6,6 v-6 h-6 a4,4 0 0 1 -4,-4 v-10 a4,4 0 0 1 4,-4 z" fill={lit ? shade(TONES.coral, 0.4) : '#e6ecff'} stroke={INK} strokeWidth={1} />
-        {[-7, 0, 7].map((dx) => (
-          <circle key={dx} cx={dx} cy={0} r={1.8} fill={INK} />
-        ))}
+  const data = MSGS.map((m) => {
+    if (t < m.born || t >= m.arrive) return null
+    if (m.slot === null) {
+      if (t < m.leave) return <Marble key={m.id} at={screenAt(m.phone, 0.9)} tone="sky" r={6} opacity={ramp(t, m.born, m.leave)} />
+      const p = easeInOut((t - m.leave) / LINK_FLY_S)
+      return <Marble key={m.id} at={arc(antenna(m.phone), BACKEND_TOP, p)} trail={[0.05, 0.1].map((d) => arc(antenna(m.phone), BACKEND_TOP, p - d))} tone="sky" r={6} />
+    }
+    const slot = m.slot
+    if (t < m.born + STACK_DROP_S) {
+      const p = easeOut((t - m.born) / STACK_DROP_S)
+      const from = screenAt(m.phone, 0.9)
+      const to = stackAt(m.phone, slot)
+      return <Marble key={m.id} at={[lerp(from[0], to[0], p), lerp(from[1], to[1], p), lerp(from[2], to[2], p) + 0.4 * Math.sin(Math.PI * p)]} tone="sky" r={6} shadow={false} />
+    }
+    if (t < m.leave) return null
+    const target = poolAt(SYNCED.indexOf(m))
+    const p = easeInOut((t - m.leave) / LINK_FLY_S)
+    const from = stackAt(m.phone, slot)
+    return <Marble key={m.id} at={arc(from, target, p, 1.7)} trail={[0.05, 0.1].map((d) => arc(from, target, p - d, 1.7))} tone="sky" r={6} />
+  })
+  const pooled = SYNCED.filter((m) => t >= m.arrive && t < m.route).map((m) => (
+    <Marble key={m.id} at={poolAt(SYNCED.indexOf(m))} tone="sky" r={5.5} shadow={false} />
+  ))
+  const push = PHONE_Y.map((_, phone) => {
+    const p = (t - pushStart(phone)) / PUSH_FLY_S
+    if (p <= 0 || p >= 1) return null
+    const [x, y] = iso.at(...arc(BACKEND_TOP, antenna(phone), easeInOut(p)))
+    return (
+      <g key={phone}>
+        <circle cx={x} cy={y} r={9} fill="none" stroke={TONES.amber} strokeWidth={2} />
+        <circle cx={x} cy={y} r={4} fill={TONES.amber} />
       </g>
+    )
+  })
+  return (
+    <g>
+      {tiles}
+      {data}
+      {pooled}
+      {push}
     </g>
   )
 }
 
-/** A rotating-light beacon: slate base, a dome that glows coral while an alert is live. */
-function Beacon({ r, s }: { r: number; s: State }) {
-  const iso = useIso()
-  const [x, y] = RECEIVERS[r].at
-  const on = Math.max(s.rings[r], 0.5 * s.badges[r])
-  const [cx, cy] = iso.at(x, y, 0.7)
+/** Messages the backend routes along the ground to their destination. */
+function RoutedMarbles({ s }: { s: State }) {
   return (
     <g>
-      <IsoCylinder x={x} y={y} r={0.55} h={0.35} color={TONES.slate} />
-      {on > 0 && <circle cx={cx} cy={cy} r={18} fill={TONES.coral} opacity={0.5 * on} filter={iso.ref('glow')} />}
-      <IsoCylinder x={x} y={y} z={0.35} r={0.36} h={0.55} color={on > 0 ? shade(TONES.coral, 0.25 * on) : shade(TONES.coral, -0.45)} />
-    </g>
-  )
-}
-
-/** "match!" pops over the arch for a moment after each match. */
-function MatchNote({ s }: { s: State }) {
-  const iso = useIso()
-  const [x, y] = iso.at(GATE_X - 0.6, LINTEL.y, LINTEL.z + LINTEL.h + 0.4)
-  return (
-    <g>
-      {s.sinceMatch.map((d, i) => {
-        if (d < 0 || d > 1.4) return null
-        const k = d / 1.4
-        return (
-          <HandNote key={i} x={x - 8} y={y - 10 - 14 * easeOut(k)} size={24} anchor="end" color={TONES.coral} opacity={ramp(k, 0, 0.1) * (1 - ramp(k, 0.6, 1))}>
-            match!
-          </HandNote>
-        )
-      })}
-    </g>
-  )
-}
-
-function SourceVents() {
-  const face = SOURCE.y + SOURCE.d
-  return (
-    <g>
-      {[0.4, 0.75].map((z) => (
-        <IsoQuad key={z} face="left" x={SOURCE.x + 0.3} y={face} z={z} w={0.9} h={0.14} fill="#0b2545" />
+      {MSGS.filter((m) => s.t >= m.route && s.t < m.route + ROUTE_S).map((m) => (
+        <MarbleOnTrack key={m.id} route={destRoute(m.dest)} p={easeInOut((s.t - m.route) / ROUTE_S)} tone="teal" trail={0.04} />
       ))}
+    </g>
+  )
+}
+
+function Readout() {
+  return (
+    <g>
+      <MonoLabel x={28} y={30}>users served</MonoLabel>
+      <HandNote x={26} y={58} size={26} color={TONES.teal}>
+        hundreds of thousands
+      </HandNote>
+      <HandNote x={26} y={84} size={26} color={TONES.teal}>
+        to millions of users
+      </HandNote>
     </g>
   )
 }
