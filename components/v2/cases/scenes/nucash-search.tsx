@@ -113,16 +113,16 @@ export default function NucashSearchScene({ study }: SceneProps) {
       <Callout anchor={[14.2, 4.6, 0.5]} dx={-14} dy={78} title="MySQL" sub="the table searched" ink="ice" />
       <Callout
         anchor={[IDX_ROOT[0] + 0.25, IDX_ROOT[1] - 0.25, 4.2]}
-        dx={40}
+        dx={34}
         dy={-30}
         title="index"
-        sub="by key, not by row"
+        sub="lookup by key"
         opacity={ramp(s.index, 0.6, 1)}
       />
       <Callout
         anchor={[7.5, 6.65, 0.6]}
-        dx={-64}
-        dy={46}
+        dx={-30}
+        dy={92}
         title="query cache"
         sub="repeats stop here"
         opacity={ramp(s.cache, 0.7, 1)}
