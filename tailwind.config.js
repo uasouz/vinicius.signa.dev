@@ -31,6 +31,8 @@ module.exports = {
         'alt-muted': '#8892b0',
         'alt-border': '#233554',
         'alt-light': '#ccd6f6',
+        'alt-good': '#64ffda',
+        'alt-bad': '#ff6b6b',
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
