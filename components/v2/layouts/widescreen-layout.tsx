@@ -6,6 +6,7 @@ import Navbar from '../navbar'
 import CompanyCases from '../cases/company-cases'
 import SocialLinks from '../social-links'
 import VisitCard from '../visit-card'
+import Workshop from '../workshop/stage'
 import { Me } from '../../../types/me'
 import { ROLE, HERO_TEXT, ABOUT_TEXT, CONTACT_TEXT, CV_PATH, SITE_URL, SOCIAL_LINKS } from '../../../constants/content'
 
@@ -47,12 +48,12 @@ export default function WidescreenLayout({
       <Navbar photo={me.photo} variant="widescreen" tabs={tabs} />
 
       {/* Main content - full height minus navbar */}
-      <div className="h-full pt-14">
+      <div className="relative z-10 h-full pt-14">
         {/* About Section - Two column layout */}
         <div className={`h-full transition-opacity duration-300 ${activeSection === 'about' ? 'opacity-100' : 'opacity-0 hidden'}`}>
           <div className="h-full flex">
             {/* Left panel - Hero */}
-            <div className="w-1/2 h-full flex flex-col justify-center px-12 lg:px-16 xl:px-24 border-r border-alt-border">
+            <div className="w-1/2 h-full flex flex-col justify-center px-12 lg:px-16 xl:px-24 border-r border-alt-border pt-[5vh] pb-[2vh]">
               <p className="text-alt-accent font-mono text-sm mb-3">
                 {HERO_TEXT.greeting}
               </p>
@@ -80,6 +81,17 @@ export default function WidescreenLayout({
                 >
                   Get In Touch
                 </button>
+              </div>
+
+              <div className="relative -mt-5 -mr-8 xl:-mr-14 min-h-[280px] max-h-[620px] flex-1 animate-fade-in">
+                <Workshop
+                  variant="widescreen"
+                  actions={{
+                    viewWork: () => setActiveSection('experience'),
+                    getInTouch: () => setShowVisitCard(true),
+                    cvHref: CV_PATH,
+                  }}
+                />
               </div>
             </div>
 

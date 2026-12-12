@@ -47,9 +47,16 @@ export default function DefaultLayout({
       <Navbar photo={me.photo} variant="default" navLinks={NAV_LINKS} />
 
       {/* Main content */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16">
+      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16">
         {/* Hero Section */}
-        <HeroV2 me={me} onGetInTouch={() => setShowVisitCard(true)} />
+        <HeroV2
+          me={me}
+          actions={{
+            viewWork: () => document.getElementById('experience')?.scrollIntoView({ behavior: 'smooth' }),
+            getInTouch: () => setShowVisitCard(true),
+            cvHref: CV_PATH,
+          }}
+        />
 
         {/* About Section */}
         <section id="about" className="py-16 md:py-24">
