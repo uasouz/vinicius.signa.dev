@@ -1,15 +1,17 @@
 import { Me } from "../../types/me"
 import { HERO_TEXT } from "../../constants/content"
+import Workshop, { HeroActions } from "./workshop/stage"
 
 interface HeroV2Props {
   me: Me
   className?: string
-  onGetInTouch?: () => void
+  actions: HeroActions
 }
 
-export default function HeroV2({ me, className, onGetInTouch }: HeroV2Props) {
+export default function HeroV2({ me, className, actions }: HeroV2Props) {
   return (
     <section className={`min-h-[calc(100vh-6rem)] flex flex-col justify-center ${className || ''}`}>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] items-center gap-8 lg:gap-4">
       <div className="max-w-3xl">
         {/* Text content */}
         <p className="text-alt-accent font-mono text-sm md:text-base mb-4 animate-fade-in" style={{ animationDelay: '0.1s' }}>
@@ -37,12 +39,16 @@ export default function HeroV2({ me, className, onGetInTouch }: HeroV2Props) {
             View My Work
           </a>
           <button
-            onClick={onGetInTouch}
+            onClick={actions.getInTouch}
             className="inline-flex items-center justify-center px-6 py-3 bg-alt-accent text-alt-dark font-semibold rounded hover:bg-alt-accent-hover transition-all duration-300 hover:scale-105"
           >
             Get In Touch
           </button>
         </div>
+      </div>
+      <div className="w-full animate-fade-in" style={{ animationDelay: '0.3s' }}>
+        <Workshop variant="default" actions={actions} />
+      </div>
       </div>
 
       {/* Scroll indicator */}
